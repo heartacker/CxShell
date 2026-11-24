@@ -219,14 +219,14 @@ public sealed class RdpCertificateTrustService
         _store.Write(
             "rdp_certificates",
             "trusted_certificates",
-            JsonSerializer.Serialize(file, AppJsonOptions.Default));
+            JsonSerializer.Serialize(file, AppJsonContext.Default.KnownCertificatesFile));
     }
 
     private static KnownCertificatesFile? TryDeserialize(string json)
     {
         try
         {
-            var file = JsonSerializer.Deserialize<KnownCertificatesFile>(json, AppJsonOptions.Default);
+            var file = JsonSerializer.Deserialize(json, AppJsonContext.Default.KnownCertificatesFile);
             if (file == null)
                 return null;
             file.Certificates ??= [];

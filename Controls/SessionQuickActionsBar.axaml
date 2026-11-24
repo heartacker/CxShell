@@ -5,7 +5,6 @@
              xmlns:controls="using:CxShell.Controls"
              xmlns:services="using:CxShell.Services"
              x:Class="CxShell.Controls.SessionQuickActionsBar"
-             x:CompileBindings="False"
              HorizontalAlignment="Right"
              VerticalAlignment="Bottom"
              Margin="0,0,16,48">
