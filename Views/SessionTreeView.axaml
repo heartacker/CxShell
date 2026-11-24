@@ -52,7 +52,6 @@
             <Grid Grid.Row="2"
                   Margin="0,8,0,16">
                 <atom:DataGrid x:Name="SessionTree"
-                               x:CompileBindings="False"
                                VerticalAlignment="Stretch"
                                AutoGenerateColumns="False"
                                IsReadOnly="True"
@@ -62,11 +61,11 @@
                                CanUserResizeColumns="True"
                                CanUserSortColumns="True">
                     <atom:DataGrid.Columns>
-                        <atom:DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="170" MinWidth="140"/>
-                        <atom:DataGridTextColumn Header="主机" Binding="{Binding Host}" Width="1.5*" MinWidth="180"/>
-                        <atom:DataGridTextColumn Header="用户名" Binding="{Binding Username}" Width="*" MinWidth="130"/>
-                        <atom:DataGridTextColumn Header="协议" Binding="{Binding Protocol}" Width="92"/>
-                        <atom:DataGridTextColumn Header="端口" Binding="{Binding Port}" Width="92"/>
+                        <atom:DataGridTextColumn x:DataType="vm:SessionNodeViewModel" Header="名称" Binding="{Binding Name}" Width="170" MinWidth="140"/>
+                        <atom:DataGridTextColumn x:DataType="vm:SessionNodeViewModel" Header="主机" Binding="{Binding Host}" Width="1.5*" MinWidth="180"/>
+                        <atom:DataGridTextColumn x:DataType="vm:SessionNodeViewModel" Header="用户名" Binding="{Binding Username}" Width="*" MinWidth="130"/>
+                        <atom:DataGridTextColumn x:DataType="vm:SessionNodeViewModel" Header="协议" Binding="{Binding Protocol}" Width="92"/>
+                        <atom:DataGridTextColumn x:DataType="vm:SessionNodeViewModel" Header="端口" Binding="{Binding Port}" Width="92"/>
                     </atom:DataGrid.Columns>
                 </atom:DataGrid>
 
