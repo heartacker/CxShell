@@ -44,6 +44,7 @@ public partial class DetachedTabWindow : AtomUI.Desktop.Controls.Window
         FullScreenConnectionBar.MultiMonitorRequested += anchor =>
             DetachedRdpView.ToggleMultiMonitorPopup(anchor, PlacementMode.Bottom, FullScreenConnectionBar.SetExternalPopupOpen);
         FullScreenConnectionBar.ColorQualitySelected += value => Tab?.Rdp?.SetColorQuality(value);
+        FullScreenConnectionBar.MonitorToggleRequested += () => Tab?.Rdp?.ToggleMonitorOverlay();
         PropertyChanged += OnWindowPropertyChanged;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
     }

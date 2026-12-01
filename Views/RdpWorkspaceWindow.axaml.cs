@@ -69,6 +69,7 @@ public partial class RdpWorkspaceWindow : AtomUI.Desktop.Controls.Window
         FloatingBar.MultiMonitorRequested += anchor =>
             GetSelectedRdpView()?.ToggleMultiMonitorPopup(anchor, PlacementMode.Bottom, FloatingBar.SetExternalPopupOpen);
         FloatingBar.ColorQualitySelected += value => _selectedRdpVm?.SetColorQuality(value);
+        FloatingBar.MonitorToggleRequested += () => _selectedRdpVm?.ToggleMonitorOverlay();
         FloatingBar.MinimizeRequested += (_, _) => WindowState = WindowState.Minimized;
         FloatingBar.RestoreRequested += (_, _) => WindowState = WindowState.Normal;
         FloatingBar.ToggleFullScreenRequested += ToggleWindowFullScreen;
@@ -139,6 +140,7 @@ public partial class RdpWorkspaceWindow : AtomUI.Desktop.Controls.Window
             rdp.PropertyChanged += OnSelectedRdpPropertyChanged;
         FloatingBar.ShowQualityMenu = true;
         FloatingBar.ColorQuality = rdp.ColorQuality;
+        FloatingBar.IsMonitorOverlayActive = rdp.IsMonitorOverlayVisible;
         }
 
         UpdateMultiMonitorButtonState();
@@ -161,6 +163,8 @@ public partial class RdpWorkspaceWindow : AtomUI.Desktop.Controls.Window
             UpdateMultiMonitorButtonState();
         if (e.PropertyName == nameof(RdpViewModel.ColorQuality))
             FloatingBar.ColorQuality = _selectedRdpVm?.ColorQuality;
+        if (e.PropertyName == nameof(RdpViewModel.IsMonitorOverlayVisible))
+            FloatingBar.IsMonitorOverlayActive = _selectedRdpVm?.IsMonitorOverlayVisible == true;
     }
 
     private void UpdateMultiMonitorButtonState()

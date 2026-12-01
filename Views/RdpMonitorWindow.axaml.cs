@@ -75,6 +75,11 @@ public partial class RdpMonitorWindow : AtomUI.Desktop.Controls.Window
         FloatingBar.ShowQualityMenu = true;
         FloatingBar.ColorQuality = _vm.ColorQuality;
         FloatingBar.ColorQualitySelected += value => _vm.SetColorQuality(value);
+        FloatingBar.IsQualityVisible = true;
+        FloatingBar.QualityLevel = _vm.LinkQualityLevel;
+        FloatingBar.IsMonitorOverlayActive = _vm.IsMonitorOverlayVisible;
+        FloatingBar.MonitorToggleRequested += () => _vm.ToggleMonitorOverlay();
+        StatsOverlay.DataContext = _vm;
         FloatingBar.DragRestoreRequested += e =>
         {
             if (!_isWindowed)
@@ -255,6 +260,14 @@ public partial class RdpMonitorWindow : AtomUI.Desktop.Controls.Window
         else if (e.PropertyName == nameof(RdpViewModel.ColorQuality))
         {
             FloatingBar.ColorQuality = _vm.ColorQuality;
+        }
+        else if (e.PropertyName == nameof(RdpViewModel.IsMonitorOverlayVisible))
+        {
+            FloatingBar.IsMonitorOverlayActive = _vm.IsMonitorOverlayVisible;
+        }
+        else if (e.PropertyName == nameof(RdpViewModel.LinkQualityLevel))
+        {
+            FloatingBar.QualityLevel = _vm.LinkQualityLevel;
         }
     }
 

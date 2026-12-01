@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:atom="https://atomui.net"
              xmlns:controls="clr-namespace:CxShell.Controls"
+             xmlns:views="using:CxShell.Views"
              xmlns:vm="clr-namespace:CxShell.ViewModels"
              xmlns:services="using:CxShell.Services"
              x:Class="CxShell.Views.RdpView"
@@ -35,6 +36,7 @@
                                           PointerPressed="OnFramebufferPointerPressed"
                                           PointerReleased="OnFramebufferPointerReleased"
                                           PointerWheelChanged="OnFramebufferPointerWheelChanged"/>
+                <views:RdpStatsOverlay/>
             </Grid>
         </Border>
 

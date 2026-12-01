@@ -56,10 +56,10 @@
                                   PointerReleased="OnSurfacePointerReleased"
                                   PointerWheelChanged="OnSurfacePointerWheelChanged"/>
 
+        <views:RdpStatsOverlay x:Name="StatsOverlay"/>
         <!-- Shared full-screen connection bar -->
         <views:FullScreenConnectionBar x:Name="FloatingBar"
                                        ShowTaskbarModeButton="False"
-                                       IsQualityVisible="False"
                                        ZIndex="100"/>
     </Grid>
 </atom:Window>
