@@ -38,6 +38,15 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     /// has to be wider than the 300 ms that first looked sufficient.
     /// </summary>
     private const int MonitorLayoutDebounceMilliseconds = 500;
+    /// <summary>
+    /// How long every window of the session must stay hidden before the server
+    /// is asked to stop sending display updates. Minimize/restore flapping must
+    /// not trigger a server repaint wave on every flip.
+    /// </summary>
+    private const int OutputSuppressDebounceMilliseconds = 1500;
+    private bool _anySessionWindowVisible = true;
+    private bool _sessionOutputSuppressed;
+    private DispatcherTimer? _outputSuppressDebounceTimer;
     private int? _runtimeDisplayScalePercent;
     private WriteableBitmap? _bitmapA;
     private WriteableBitmap? _bitmapB;
@@ -152,6 +161,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
             IsReconnecting = false;
             IsDesktopLoading = true;
             _hadSession = true;
+            ResetSessionOutputSuppression();
             StatusText = "RDP disconnected";
 
             if (string.IsNullOrWhiteSpace(ReconnectStatusText))
@@ -312,6 +322,12 @@ public partial class RdpViewModel : ObservableObject, IDisposable
                 IsConnectionLost = false;
                 ReconnectStatusText = string.Empty;
                 IsConnected = true;
+                // The bridge re-applies the last suppress-output request after
+                // an ARC reconnect; if a window became visible during the
+                // outage, resume right away instead of waiting for the next
+                // window event.
+                if (_anySessionWindowVisible && _sessionOutputSuppressed)
+                    ApplySessionOutputSuppression(false);
                 // A fresh session knows nothing about the layout we applied
                 // before the reconnect, so the next request must not be deduped.
                 _lastMonitorLayoutSignature = null;
@@ -328,6 +344,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
                 IsReconnecting = false;
                 IsConnectionLost = true;
                 IsConnected = false;
+                ResetSessionOutputSuppression();
                 _started = false;
                 _hadSession = true;
                 IsClipboardChannelReady = false;
@@ -369,6 +386,11 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         {
             CancelConnectWatchdog();
             IsConnected = true;
+            // A fresh native session starts unsuppressed; re-evaluate in case
+            // every window was already hidden while it was connecting.
+            ResetSessionOutputSuppression();
+            if (!_anySessionWindowVisible)
+                NoteSessionWindowVisibility(false);
             _lastMonitorLayoutSignature = null;
             _started = true;
             _hadSession = true;
@@ -465,6 +487,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         _started = false;
         IsConnected = false;
         IsClipboardChannelReady = false;
+        ResetSessionOutputSuppression();
         StatusText = "RDP disconnected";
     }
 
@@ -845,6 +868,73 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Report whether any window currently showing this session is visible
+    /// (the hosting tab window or any secondary monitor window). Once nothing
+    /// has been visible for <see cref="OutputSuppressDebounceMilliseconds"/>,
+    /// the server is asked to stop sending display updates (TS_SUPPRESS_OUTPUT,
+    /// the PDU mstsc sends on minimize); the first visible window resumes them
+    /// immediately and the server repaints once.
+    /// </summary>
+    /// <remarks>
+    /// Suppression works per connection: with a multi-monitor layout spread
+    /// over several windows, every window must be hidden before it engages.
+    /// </remarks>
+    public void NoteSessionWindowVisibility(bool anyWindowVisible)
+    {
+        _anySessionWindowVisible = anyWindowVisible;
+        if (anyWindowVisible)
+        {
+            StopOutputSuppressDebounce();
+            if (_sessionOutputSuppressed)
+                ApplySessionOutputSuppression(false);
+            return;
+        }
+
+        if (!IsConnected || !_client.SupportsSuppressOutput)
+            return;
+
+        if (_outputSuppressDebounceTimer == null)
+        {
+            _outputSuppressDebounceTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(OutputSuppressDebounceMilliseconds)
+            };
+            _outputSuppressDebounceTimer.Tick += (_, _) =>
+            {
+                StopOutputSuppressDebounce();
+                if (!_anySessionWindowVisible)
+                    ApplySessionOutputSuppression(true);
+            };
+        }
+
+        if (!_outputSuppressDebounceTimer.IsEnabled)
+            _outputSuppressDebounceTimer.Start();
+    }
+
+    private void StopOutputSuppressDebounce()
+    {
+        _outputSuppressDebounceTimer?.Stop();
+    }
+
+    private void ApplySessionOutputSuppression(bool suppress)
+    {
+        if (!IsConnected || !_client.SupportsSuppressOutput)
+            return;
+        if (_sessionOutputSuppressed == suppress)
+            return;
+        if (!_client.TrySetSuppressOutput(suppress))
+            return;
+
+        _sessionOutputSuppressed = suppress;
+    }
+
+    private void ResetSessionOutputSuppression()
+    {
+        StopOutputSuppressDebounce();
+        _sessionOutputSuppressed = false;
+    }
+
+    /// <summary>
     /// Describes a layout by the fields that actually reach the server, so two
     /// requests that would produce the same monitor set compare equal.
     /// </summary>
@@ -1097,6 +1187,8 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         StopLinkQualityProbe();
+        StopOutputSuppressDebounce();
+        _outputSuppressDebounceTimer = null;
         _resizeReconnectCts?.Cancel();
         _resizeReconnectCts?.Dispose();
         CancelConnectWatchdog();

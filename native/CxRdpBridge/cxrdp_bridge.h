@@ -52,7 +52,7 @@ typedef int (*cxrdp_certificate_callback)(
     const char* previous_fingerprint,
     uint32_t flags);
 
-#define CX_RDP_BRIDGE_API_VERSION 16u
+#define CX_RDP_BRIDGE_API_VERSION 17u
 #define CX_RDP_CAPABILITY_CLIPBOARD 0x00000001u
 #define CX_RDP_CAPABILITY_DRIVE_REDIRECTION 0x00000002u
 #define CX_RDP_CAPABILITY_AUDIO_PLAYBACK 0x00000004u
@@ -95,6 +95,10 @@ typedef int (*cxrdp_certificate_callback)(
    instead of ignoring it: the host decides, and a rejection aborts the
    connection. Without a registered callback the accept-all behaviour stays. */
 #define CX_RDP_CAPABILITY_CERTIFICATE_VERIFICATION 0x00100000u
+/* The bridge can ask the server to pause display updates (TS_SUPPRESS_OUTPUT)
+   while every host window of the session is hidden, and resume them when any
+   window becomes visible again. Resuming makes the server repaint. */
+#define CX_RDP_CAPABILITY_SUPPRESS_OUTPUT 0x00200000u
 
 typedef struct CxRdpMonitorRect
 {
@@ -228,6 +232,15 @@ CX_RDP_API int cxrdp_get_frame_dirty_rect(
    Requires CX_RDP_CAPABILITY_GFX (API 11). */
 CX_RDP_API int cxrdp_set_graphics_pipeline(void* handle, int enabled);
 CX_RDP_API int cxrdp_set_h264_enabled(void* handle, int enabled);
+
+/* Ask the server to stop (suppress != 0) or resume sending display updates
+   for the whole session (TS_SUPPRESS_OUTPUT, the PDU mstsc sends on
+   minimize). Safe to call from any thread while the session runs: the worker
+   thread sends the PDU, the request survives auto-reconnects and is re-applied
+   after every reconnect, and resuming makes the server repaint. Returns 0 when
+   accepted.
+   Requires CX_RDP_CAPABILITY_SUPPRESS_OUTPUT (API 17). */
+CX_RDP_API int cxrdp_set_suppress_output(void* handle, int suppress);
 
 CX_RDP_API const char* cxrdp_get_last_error(void* handle);
 

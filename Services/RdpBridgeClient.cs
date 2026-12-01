@@ -116,6 +116,8 @@ public sealed class RdpBridgeClient : IDisposable
     private const uint MultiMonitorCapability = 0x00040000;
     private const uint CertificateApiVersion = 16;
     private const uint CertificateCapability = 0x00100000;
+    private const uint SuppressOutputApiVersion = 17;
+    private const uint SuppressOutputCapability = 0x00200000;
     private const int CertificateDecisionReject = 0;
     private const int CertificateDecisionAccept = 1;
     private static readonly object DebugLogLock = new();
@@ -148,6 +150,7 @@ public sealed class RdpBridgeClient : IDisposable
     private bool _supportsClipboardRichText;
     private bool _supportsClipboardLock;
     private bool _supportsMultiMonitor;
+    private bool _supportsSuppressOutput;
     private readonly object _frameSync = new();
     private readonly RdpFrameComposer _frameComposer = new(enabled: FrameCoalescingEnabled, useCoverage: FrameCoverageEnabled);
     private RdpFramePresentationMode _frameMode = RdpFramePresentationMode.Auto;
@@ -341,6 +344,8 @@ public sealed class RdpBridgeClient : IDisposable
             NativeMethods.cxrdp_set_clipboard_lock_enabled(_handle, session.RdpEnableClipboardLock ? 1 : 0);
         _supportsMultiMonitor = nativeApiVersion >= MultiMonitorApiVersion &&
                                 (nativeCapabilities & MultiMonitorCapability) != 0;
+        _supportsSuppressOutput = nativeApiVersion >= SuppressOutputApiVersion &&
+                                  (nativeCapabilities & SuppressOutputCapability) != 0;
         if (nativeApiVersion >= GfxApiVersion && (nativeCapabilities & GfxCapability) != 0)
         {
             var gfxRequested = GraphicsPipelineForcedOn || session.RdpGraphicsPipelineEnabled;
@@ -843,6 +848,35 @@ public sealed class RdpBridgeClient : IDisposable
 
     /// <summary>Whether the loaded native bridge can drive a multi-monitor layout.</summary>
     public bool SupportsMultiMonitor => _supportsMultiMonitor;
+
+    /// <summary>
+    /// Whether the loaded native bridge can ask the server to pause display
+    /// updates (TS_SUPPRESS_OUTPUT) while every window of the session is
+    /// hidden. Older bridges never send the PDU, so the caller must not
+    /// assume the traffic-saving state engaged.
+    /// </summary>
+    public bool SupportsSuppressOutput => _supportsSuppressOutput;
+
+    /// <summary>
+    /// Ask the server to stop or resume sending display updates for the whole
+    /// session (TS_SUPPRESS_OUTPUT, the PDU mstsc sends on minimize). Resuming
+    /// makes the server repaint once. The request survives auto-reconnects:
+    /// the bridge re-applies it after every reconnect.
+    /// </summary>
+    public bool TrySetSuppressOutput(bool suppress)
+    {
+        if (_handle == IntPtr.Zero || !_supportsSuppressOutput)
+            return false;
+
+        var rc = NativeMethods.cxrdp_set_suppress_output(_handle, suppress ? 1 : 0);
+        if (rc != 0)
+        {
+            DebugLogDetailed($"suppress output request rc={rc}");
+            return false;
+        }
+
+        return true;
+    }
 
     public bool TryResizeMonitors(IReadOnlyList<RdpMonitorRect> monitors)
     {
@@ -1911,6 +1945,9 @@ public sealed class RdpBridgeClient : IDisposable
             int width,
             int height,
             int scalePercent);
+
+        [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cxrdp_set_suppress_output(IntPtr handle, int suppress);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern int cxrdp_set_security_profile(
