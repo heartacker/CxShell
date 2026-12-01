@@ -231,9 +231,22 @@ public partial class NewSessionViewModel : ObservableObject
         var protocol = CurrentProtocol;
         var host = Host?.Trim() ?? string.Empty;
         var username = Username?.Trim() ?? string.Empty;
+
+        // Serial values first so a derived name can use them.
+        if (protocol == SessionProtocol.SERIAL)
+        {
+            session.SerialPortName = SerialPortName?.Trim() ?? "COM1";
+            session.SerialBaudRate = int.TryParse(SerialBaudRate, out var baud) && baud > 0 ? baud : 9600;
+        }
+
         var name = SessionName?.Trim() ?? string.Empty;
         if (name.Length == 0)
-            name = BuildDefaultName(protocol, host, username);
+        {
+            // A serial session is identified by its port rather than a host.
+            name = protocol == SessionProtocol.SERIAL
+                ? $"{session.SerialPortName} ({session.SerialBaudRate})"
+                : BuildDefaultName(protocol, host, username);
+        }
 
         session.Name = name;
         session.Protocol = protocol;
@@ -259,12 +272,6 @@ public partial class NewSessionViewModel : ObservableObject
             session.Password = PasswordEncryptionService.Encrypt(Password);
             session.PrivateKeyPath = null;
             session.PrivateKeyPassphrase = string.Empty;
-        }
-
-        if (protocol == SessionProtocol.SERIAL)
-        {
-            session.SerialPortName = SerialPortName?.Trim() ?? "COM1";
-            session.SerialBaudRate = int.TryParse(SerialBaudRate, out var baud) && baud > 0 ? baud : 9600;
         }
     }
 
