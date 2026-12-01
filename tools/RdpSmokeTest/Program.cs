@@ -141,6 +141,7 @@ static int ProbeNativeBridge(bool requireAudio)
     const uint performanceFlagsCapability = 0x00000200;
     const uint dirtyRectCapability = 0x00000400;
     const uint gfxCapability = 0x00000800;
+    const uint suppressOutputCapability = 0x00200000;
 
     try
     {
@@ -159,6 +160,8 @@ static int ProbeNativeBridge(bool requireAudio)
             requiredCapabilities |= dirtyRectCapability;
         if (apiVersion >= 11)
             requiredCapabilities |= gfxCapability;
+        if (apiVersion >= 17)
+            requiredCapabilities |= suppressOutputCapability;
 
         Console.WriteLine($"Native bridge API {apiVersion}, capabilities 0x{capabilities:X8}");
         if (apiVersion < minimumApiVersion)

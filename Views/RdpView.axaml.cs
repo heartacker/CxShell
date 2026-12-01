@@ -81,6 +81,7 @@ public partial class RdpView : UserControl
             if (DataContext is RdpViewModel vm)
                 ScheduleStart(vm);
             UpdateSystemShortcutHook();
+            UpdateSessionWindowVisibility();
         };
         DetachedFromVisualTree += (_, _) =>
         {
@@ -101,6 +102,9 @@ public partial class RdpView : UserControl
             ReleaseTrackedModifiers();
             _pendingWheelY = 0;
             UnbindViewModel();
+            // Every monitor window is closed above and the view is detached,
+            // so the view model starts the output-suppression debounce.
+            UpdateSessionWindowVisibility();
         };
         GotFocus += (_, _) =>
         {
@@ -724,6 +728,7 @@ public partial class RdpView : UserControl
             {
                 var monitorWin = new RdpMonitorWindow(this, vm, item.Screen, item.Index, slice, OnSecondaryMonitorCloseRequested);
                 _secondaryMonitorWindows[item.Index] = monitorWin;
+                TrackMonitorWindow(monitorWin);
                 monitorWin.Show();
             }
         }
@@ -754,6 +759,7 @@ public partial class RdpView : UserControl
                     startWindowed: true,
                     customTitle: vTitle);
                 _secondaryMonitorWindows[vId] = monitorWin;
+                TrackMonitorWindow(monitorWin);
                 monitorWin.Show();
             }
         }
@@ -771,6 +777,7 @@ public partial class RdpView : UserControl
         }
 
         SyncMultiMonitorActiveFlag();
+        UpdateSessionWindowVisibility();
     }
 
     private void OnSecondaryMonitorCloseRequested(int monitorIndex)
@@ -789,6 +796,67 @@ public partial class RdpView : UserControl
         foreach (var win in _secondaryMonitorWindows.Values)
             win.CloseProgrammatically();
         _secondaryMonitorWindows.Clear();
+    }
+
+    private void TrackMonitorWindow(RdpMonitorWindow window)
+    {
+        window.PropertyChanged += OnMonitorWindowPropertyChanged;
+        window.Closed += OnMonitorWindowClosed;
+    }
+
+    private void OnMonitorWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is not RdpMonitorWindow window)
+            return;
+
+        window.PropertyChanged -= OnMonitorWindowPropertyChanged;
+        window.Closed -= OnMonitorWindowClosed;
+        UpdateSessionWindowVisibility();
+    }
+
+    private void OnHostWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == Visual.IsVisibleProperty)
+            UpdateSessionWindowVisibility();
+    }
+
+    private void OnMonitorWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty || e.Property == Visual.IsVisibleProperty)
+            UpdateSessionWindowVisibility();
+    }
+
+    /// <summary>
+    /// Recomputes whether anything is still showing this session and tells the
+    /// view model, which asks the server to stop sending display updates
+    /// (TS_SUPPRESS_OUTPUT) once every window is hidden. Occlusion is not
+    /// detectable, so a merely covered window still counts as visible.
+    /// </summary>
+    private void UpdateSessionWindowVisibility()
+    {
+        if (DataContext is RdpViewModel vm)
+            vm.NoteSessionWindowVisibility(IsSessionWindowVisible());
+    }
+
+    private bool IsSessionWindowVisible()
+    {
+        // The tab itself: attached to a shown, unminimized host window. A
+        // detached view means another tab is selected (or the tab is being torn
+        // down), so only the monitor windows can keep the session visible.
+        if (_isAttached &&
+            IsEffectivelyVisible &&
+            TopLevel.GetTopLevel(this) is Window { IsVisible: true, WindowState: not WindowState.Minimized })
+        {
+            return true;
+        }
+
+        foreach (var window in _secondaryMonitorWindows.Values)
+        {
+            if (window.IsVisible && window.WindowState != WindowState.Minimized)
+                return true;
+        }
+
+        return false;
     }
 
     private void OnPointerShapeChanged(int kind, int width, int height, int hotX, int hotY, byte[]? pixels)
@@ -1113,6 +1181,10 @@ public partial class RdpView : UserControl
 
         _subscribedTopLevel = topLevel;
         _subscribedTopLevel.ScalingChanged += OnTopLevelScalingChanged;
+        // Minimize (and hide-to-tray) of the hosting window is one of the two
+        // signals that can make this session invisible; see UpdateSessionWindowVisibility.
+        if (topLevel is Window hostWindow)
+            hostWindow.PropertyChanged += OnHostWindowPropertyChanged;
     }
 
     private void UnsubscribeTopLevelScaling()
@@ -1121,6 +1193,8 @@ public partial class RdpView : UserControl
             return;
 
         _subscribedTopLevel.ScalingChanged -= OnTopLevelScalingChanged;
+        if (_subscribedTopLevel is Window hostWindow)
+            hostWindow.PropertyChanged -= OnHostWindowPropertyChanged;
         _subscribedTopLevel = null;
     }
 

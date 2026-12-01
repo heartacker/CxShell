@@ -242,6 +242,14 @@ struct CxRdpSession
     int pending_width = 0;
     int pending_height = 0;
     int pending_scale_percent = 0;
+    // Suppress-output (TS_SUPPRESS_OUTPUT): the host asks the server to stop
+    // sending display updates while every window showing this session is
+    // hidden, and to resume (the server then repaints) when one becomes
+    // visible again. The worker owns the FreeRDP objects, so a UI call only
+    // records the request; it survives reconnects and is re-applied after
+    // every (re)connect.
+    std::atomic_bool suppress_output_requested{ false };
+    bool suppress_output_applied = false; /* worker thread only */
     std::chrono::steady_clock::time_point connected_at{};
 };
 
@@ -333,6 +341,7 @@ SSIZE_T cx_retry_dialog(freerdp* instance, const char* what, size_t current, voi
 bool reconnect_session(CxRdpSession* session);
 BOOL cx_desktop_resize(rdpContext* context);
 void apply_pending_display_update(CxRdpSession* session);
+void apply_pending_suppress_output(CxRdpSession* session);
 UINT cx_disp_caps(
     DispClientContext* disp,
     UINT32 maxNumMonitors,
@@ -3691,6 +3700,49 @@ void apply_pending_display_update(CxRdpSession* session)
     notify_status(session, status.str().c_str());
 }
 
+// Called on the worker thread so all FreeRDP objects stay single-threaded.
+// gdi_send_suppress_output() serialises TS_SUPPRESS_OUTPUT_DATA with the full
+// desktop rectangle: allow=0 stops display updates for the whole session
+// (what mstsc does on minimize), allow=1 resumes them and the server
+// repaints. The PDU only carries a whole-session switch, so per-monitor
+// suppression is impossible without changing the monitor layout.
+void apply_pending_suppress_output(CxRdpSession* session)
+{
+    if (!session || !session->running.load() || !session->connected.load())
+        return;
+
+    const bool requested = session->suppress_output_requested.load();
+    if (requested == session->suppress_output_applied)
+        return;
+
+    auto* instance = session->instance;
+    auto* context = instance ? instance->context : nullptr;
+    auto* gdi = context ? context->gdi : nullptr;
+    if (!gdi || !context->settings)
+        return;
+
+    if (!freerdp_settings_get_bool(context->settings, FreeRDP_SuppressOutput))
+    {
+        // The server never advertised suppress-output support in its general
+        // capability set; FreeRDP silently drops the PDU in that case. Report
+        // it once instead of pretending the traffic-saving state engaged, and
+        // mark the request as settled so it is not retried every loop pass:
+        // nothing was ever suppressed on a server that cannot honour it.
+        if (requested)
+            notify_status(session, "RDP output suppression unavailable on this server.");
+        session->suppress_output_applied = requested;
+        return;
+    }
+
+    if (!gdi_send_suppress_output(gdi, requested ? TRUE : FALSE))
+        return;
+
+    session->suppress_output_applied = requested;
+    notify_status(session, requested
+        ? "RDP output suppressed (session windows hidden)."
+        : "RDP output resumed.");
+}
+
 BOOL cx_pre_connect(freerdp* instance)
 {
     if (!instance || !instance->context || !instance->context->settings)
@@ -3986,6 +4038,10 @@ BOOL cx_post_connect(freerdp* instance)
     // first surface command of every codec again.
     session->gfx_codec_mask = 0;
 
+    // A fresh connection always starts unsuppressed; the worker re-applies a
+    // pending request, because every window of the session may have stayed
+    // hidden across an ARC reconnect.
+    session->suppress_output_applied = false;
     {
         std::lock_guard<std::mutex> lock(session->display_mutex);
         session->initial_display_layout_sent = false;
@@ -4643,6 +4699,7 @@ void connection_thread(CxRdpSession* session)
             while (session->running && !freerdp_shall_disconnect_context(session->instance->context))
             {
                 apply_pending_display_update(session);
+                apply_pending_suppress_output(session);
 
                 if (session->clipboard_channel_enabled)
                 {
@@ -4736,7 +4793,8 @@ CX_RDP_API uint32_t cxrdp_get_capabilities(void)
                             CX_RDP_CAPABILITY_CLIPBOARD_LOCK |
                             CX_RDP_CAPABILITY_MULTI_MONITOR |
                             CX_RDP_CAPABILITY_GFX_H264 |
-                            CX_RDP_CAPABILITY_CERTIFICATE_VERIFICATION;
+                            CX_RDP_CAPABILITY_CERTIFICATE_VERIFICATION |
+                            CX_RDP_CAPABILITY_SUPPRESS_OUTPUT;
     if (has_native_audio_backend())
         capabilities |= CX_RDP_CAPABILITY_AUDIO_PLAYBACK | CX_RDP_CAPABILITY_MICROPHONE;
     return capabilities;
@@ -5349,6 +5407,25 @@ CX_RDP_API int cxrdp_update_display(void* handle, int width, int height, int sca
         session->pending_scale_percent = scalePercent;
         session->display_update_pending = true;
     }
+    return 0;
+}
+
+CX_RDP_API int cxrdp_set_suppress_output(void* handle, int suppress)
+{
+    auto* session = static_cast<CxRdpSession*>(handle);
+    if (!session)
+        return -1;
+
+    if (!session->running.load())
+    {
+        set_error(session, "RDP session is not running.");
+        return -2;
+    }
+
+    // Store only: the worker thread sends the PDU on its next loop pass, so
+    // this is safe to call from any thread, including while an auto-reconnect
+    // is in flight - the request is re-applied once the transport is back.
+    session->suppress_output_requested.store(suppress != 0);
     return 0;
 }
 
