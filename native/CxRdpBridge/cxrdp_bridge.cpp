@@ -4800,6 +4800,7 @@ CX_RDP_API uint32_t cxrdp_get_capabilities(void)
                             CX_RDP_CAPABILITY_MULTI_MONITOR |
                             CX_RDP_CAPABILITY_GFX_H264 |
                             CX_RDP_CAPABILITY_H264_MODE |
+                            CX_RDP_CAPABILITY_TRANSFER_STATS |
                             CX_RDP_CAPABILITY_CERTIFICATE_VERIFICATION |
                             CX_RDP_CAPABILITY_SUPPRESS_OUTPUT;
     if (has_native_audio_backend())
@@ -5586,6 +5587,36 @@ CX_RDP_API int cxrdp_set_h264_mode(void* handle, int mode)
 
     session->h264_requested = mode > 0;
     session->h264_avc420_requested = mode == 2;
+    return 0;
+}
+
+CX_RDP_API int cxrdp_get_transfer_stats(void* handle, uint64_t* bytes_in, uint64_t* bytes_out)
+{
+    auto* session = static_cast<CxRdpSession*>(handle);
+    if (!session || !bytes_in || !bytes_out)
+        return -1;
+    // The freerdp instance/context (and with it rdpRdp) only exists once a
+    // connect ran; a session that never connected reports zeros so polling
+    // is always safe.
+    if (!session->instance || !session->instance->context || !session->instance->context->rdp)
+    {
+        *bytes_in = 0;
+        *bytes_out = 0;
+        return 0;
+    }
+
+    // Reading the transport counters is a benign race when polled from the
+    // UI thread while the worker pumps the transport; the values are plain
+    // UINT64 counters that only grow.
+    UINT64 in_bytes = 0;
+    UINT64 out_bytes = 0;
+    UINT64 in_packets = 0;
+    UINT64 out_packets = 0;
+    if (!freerdp_get_stats(session->instance->context->rdp, &in_bytes, &out_bytes, &in_packets, &out_packets))
+        return -3;
+
+    *bytes_in = in_bytes;
+    *bytes_out = out_bytes;
     return 0;
 }
 

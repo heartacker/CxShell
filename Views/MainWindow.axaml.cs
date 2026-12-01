@@ -95,6 +95,7 @@ public partial class MainWindow : AtomWindow
         FullScreenConnectionBar.PinnedChanged += OnFullScreenBarPinnedChanged;
         FullScreenConnectionBar.MultiMonitorRequested += OnFullScreenBarMultiMonitorRequested;
         FullScreenConnectionBar.ColorQualitySelected += OnFullScreenBarQualitySelected;
+        FullScreenConnectionBar.MonitorToggleRequested += OnFullScreenBarMonitorToggle;
         Services.LocalizationService.Shared.LanguageChanged += (_, _) => UpdateTitleQualityMenu();
         PropertyChanged += OnMainWindowPropertyChanged;
 
@@ -1760,6 +1761,12 @@ public partial class MainWindow : AtomWindow
     {
         if (DataContext is MainWindowViewModel vm)
             vm.SelectedTab?.Rdp?.SetColorQuality(value);
+    }
+
+    private void OnFullScreenBarMonitorToggle()
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.SelectedTab?.Rdp?.ToggleMonitorOverlay();
     }
 
     private void OnTitleQualityMenuItemClick(object? sender, RoutedEventArgs e)

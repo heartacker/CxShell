@@ -120,6 +120,8 @@ public sealed class RdpBridgeClient : IDisposable
     private const uint SuppressOutputCapability = 0x00200000;
     private const uint H264ModeApiVersion = 18;
     private const uint H264ModeCapability = 0x00400000;
+    private const uint TransferStatsApiVersion = 19;
+    private const uint TransferStatsCapability = 0x00800000;
     private const int CertificateDecisionReject = 0;
     private const int CertificateDecisionAccept = 1;
     private static readonly object DebugLogLock = new();
@@ -153,6 +155,7 @@ public sealed class RdpBridgeClient : IDisposable
     private bool _supportsClipboardLock;
     private bool _supportsMultiMonitor;
     private bool _supportsSuppressOutput;
+    private bool _supportsTransferStats;
     private readonly object _frameSync = new();
     private readonly RdpFrameComposer _frameComposer = new(enabled: FrameCoalescingEnabled, useCoverage: FrameCoverageEnabled);
     private RdpFramePresentationMode _frameMode = RdpFramePresentationMode.Auto;
@@ -348,6 +351,8 @@ public sealed class RdpBridgeClient : IDisposable
                                 (nativeCapabilities & MultiMonitorCapability) != 0;
         _supportsSuppressOutput = nativeApiVersion >= SuppressOutputApiVersion &&
                                   (nativeCapabilities & SuppressOutputCapability) != 0;
+        _supportsTransferStats = nativeApiVersion >= TransferStatsApiVersion &&
+                                 (nativeCapabilities & TransferStatsCapability) != 0;
         if (nativeApiVersion >= GfxApiVersion && (nativeCapabilities & GfxCapability) != 0)
         {
             // The graphics pipeline streams 32 bpp surface commands: while EGFX
@@ -880,6 +885,23 @@ public sealed class RdpBridgeClient : IDisposable
     /// assume the traffic-saving state engaged.
     /// </summary>
     public bool SupportsSuppressOutput => _supportsSuppressOutput;
+
+    /// <summary>
+    /// Cumulative transport byte counters from the native bridge
+    /// (freerdp_get_stats), for the session monitoring overlay. Returns false
+    /// when the running bridge predates API 19 or there is no live session.
+    /// </summary>
+    public bool TryGetTransferStats(out ulong bytesIn, out ulong bytesOut)
+    {
+        bytesIn = 0;
+        bytesOut = 0;
+        if (_handle == IntPtr.Zero || !_supportsTransferStats)
+            return false;
+
+        var rc = NativeMethods.cxrdp_get_transfer_stats(_handle, out bytesIn, out bytesOut);
+        return rc == 0;
+    }
+
 
     /// <summary>
     /// Ask the server to stop or resume sending display updates for the whole
@@ -2006,6 +2028,9 @@ public sealed class RdpBridgeClient : IDisposable
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern int cxrdp_set_h264_mode(IntPtr handle, int mode);
+
+        [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cxrdp_get_transfer_stats(IntPtr handle, out ulong bytesIn, out ulong bytesOut);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr cxrdp_get_last_error(IntPtr handle);

@@ -91,23 +91,37 @@
                 </Panel>
             </StackPanel>
 
+            <!-- Link quality bars double as the session-monitor toggle:
+                 clicking them shows the stats overlay (mstsc opens its
+                 connection info from the same place). -->
             <Panel x:Name="SignalPanel"
                    Grid.Column="1"
-                   Width="24"
-                   Height="16"
-                   Margin="2,0,4,0"
-                   VerticalAlignment="Center">
+                   Width="28"
+                   Height="26"
+                   Margin="0,0,4,0"
+                   VerticalAlignment="Center"
+                    Cursor="Hand"
+                    PointerPressed="OnSignalPanelClick">
+                <!-- The group is centred by its TALLEST bar and every bar
+                     shares one bottom baseline - the canonical cellular
+                     signal glyph. Without the fixed height the short bars
+                     drift and the glyph reads as sitting low. -->
                 <StackPanel Orientation="Horizontal"
                             Spacing="2"
+                            Height="13"
                             HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom">
+                            VerticalAlignment="Center">
                     <Rectangle x:Name="SignalBar1" Width="3" Height="4" RadiusX="1" RadiusY="1"
+                               VerticalAlignment="Bottom"
                                Fill="{atom:SharedTokenResource ColorSuccess}"/>
                     <Rectangle x:Name="SignalBar2" Width="3" Height="7" RadiusX="1" RadiusY="1"
+                               VerticalAlignment="Bottom"
                                Fill="{atom:SharedTokenResource ColorSuccess}"/>
                     <Rectangle x:Name="SignalBar3" Width="3" Height="10" RadiusX="1" RadiusY="1"
+                               VerticalAlignment="Bottom"
                                Fill="{atom:SharedTokenResource ColorSuccess}"/>
                     <Rectangle x:Name="SignalBar4" Width="3" Height="13" RadiusX="1" RadiusY="1"
+                               VerticalAlignment="Bottom"
                                Fill="{atom:SharedTokenResource ColorSuccess}"/>
                 </StackPanel>
             </Panel>

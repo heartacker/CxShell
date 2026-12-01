@@ -109,6 +109,9 @@ public partial class FullScreenConnectionBar : UserControl
     /// <see cref="RdpViewModel.SetColorQualityCommand"/>.
     /// </summary>
     public event Action<string>? ColorQualitySelected;
+
+    /// <summary>Raised when the user toggles the session monitoring overlay.</summary>
+    public event Action? MonitorToggleRequested;
     public event Action? TaskbarModeToggleRequested;
     public event Action? KeepTaskbarToggleRequested;
     public event Action? ToggleFullScreenRequested;
@@ -191,6 +194,19 @@ public partial class FullScreenConnectionBar : UserControl
     {
         get => GetValue(ShowQualityMenuProperty);
         set => SetValue(ShowQualityMenuProperty, value);
+    }
+
+    public static readonly StyledProperty<bool> IsMonitorOverlayActiveProperty =
+        AvaloniaProperty.Register<FullScreenConnectionBar, bool>(nameof(IsMonitorOverlayActive));
+
+    /// <summary>
+    /// True while the monitoring overlay is shown; accents the button so the
+    /// toggle state is visible at a glance.
+    /// </summary>
+    public bool IsMonitorOverlayActive
+    {
+        get => GetValue(IsMonitorOverlayActiveProperty);
+        set => SetValue(IsMonitorOverlayActiveProperty, value);
     }
 
     public string TaskbarModeLabel
@@ -321,7 +337,30 @@ public partial class FullScreenConnectionBar : UserControl
 
     private void UpdateExtraActionsDivider()
     {
-        ExtraActionsDivider.IsVisible = MultiMonitorButton.IsVisible || TaskbarModeButton.IsVisible || QualityMenu.IsVisible;
+        ExtraActionsDivider.IsVisible = MultiMonitorButton.IsVisible || TaskbarModeButton.IsVisible ||
+                                         QualityMenu.IsVisible;
+    }
+
+    /// <summary>The link-quality bars double as the monitor toggle.</summary>
+    private void OnSignalPanelClick(object? sender, PointerPressedEventArgs e)
+    {
+        MonitorToggleRequested?.Invoke();
+        InteractionCompleted?.Invoke();
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Accents the link-quality bars while the monitoring overlay is visible,
+    /// so the small signal glyph also reads as the toggle state.
+    /// </summary>
+    private void UpdateMonitorVisual()
+    {
+        var fill = IsMonitorOverlayActive
+            ? new SolidColorBrush(ThemeTokenColorHelper.GetColor(SharedTokenKind.ColorPrimary, Color.Parse("#1677FF")))
+            : new SolidColorBrush(ThemeTokenColorHelper.GetColor(SharedTokenKind.ColorSuccess, Color.Parse("#52C41A")));
+        var bars = new[] { SignalBar1, SignalBar2, SignalBar3, SignalBar4 };
+        foreach (var bar in bars)
+            bar.Fill = fill;
     }
 
     private void OnQualityMenuRootPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -587,6 +626,9 @@ public partial class FullScreenConnectionBar : UserControl
             QualityMenu.IsVisible = ShowQualityMenu;
             UpdateExtraActionsDivider();
         }
+
+        if (change.Property == IsMonitorOverlayActiveProperty)
+            UpdateMonitorVisual();
     }
 
     private void OnRevealTimerTick(object? sender, EventArgs e)
@@ -762,7 +804,7 @@ public partial class FullScreenConnectionBar : UserControl
             _ => Text("FullScreenBar.QualityUnknown")
         };
 
-        AtomToolTip.SetTip(SignalPanel, $"{Text("FullScreenBar.Quality")}: {quality}");
+        AtomToolTip.SetTip(SignalPanel, $"{Text("FullScreenBar.Quality")}: {quality} · {Text("Rdp.Monitor.ClickHint")}");
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

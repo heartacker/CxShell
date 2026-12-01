@@ -76,6 +76,7 @@
                                        QualityLevel="{Binding Rdp.LinkQualityLevel}"
                                        IsQualityVisible="{Binding IsRdpSession}"
                                        ColorQuality="{Binding Rdp.ColorQuality}"
-                                       ShowQualityMenu="{Binding IsRdpSession}"/>
+                                       ShowQualityMenu="{Binding IsRdpSession}"
+                                       IsMonitorOverlayActive="{Binding Rdp.IsMonitorOverlayVisible}"/>
     </Grid>
 </atom:Window>

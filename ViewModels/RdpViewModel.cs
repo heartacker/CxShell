@@ -99,8 +99,29 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty] private string _colorQuality = "32";
 
+    /// <summary>
+    /// Whether the session monitoring overlay (frame rate, traffic, codec,
+    /// latency, resolution) is shown over the remote desktop. Toggled from
+    /// the floating connection bar; the stats refresh once a second.
+    /// </summary>
+    [ObservableProperty] private bool _isMonitorOverlayVisible;
+
+    [ObservableProperty] private string _monitorFpsText = "—";
+    [ObservableProperty] private string _monitorDownText = "—";
+    [ObservableProperty] private string _monitorUpText = "—";
+    [ObservableProperty] private string _monitorLatencyText = "—";
+    [ObservableProperty] private string _monitorCodecText = "—";
+    [ObservableProperty] private string _monitorResolutionText = "—";
+
     private DispatcherTimer? _linkQualityTimer;
     private bool _linkQualityProbeRunning;
+    private DispatcherTimer? _monitorStatsTimer;
+    private long _monitorFrameCount;
+    private ulong _monitorLastBytesIn;
+    private ulong _monitorLastBytesOut;
+    private DateTimeOffset _monitorLastSample;
+    private double? _lastLinkLatencyMs;
+    private readonly HashSet<string> _monitorCodecs = new();
 
     /// <summary>
     /// Covers the viewport until the first complete desktop frame arrives.
@@ -305,6 +326,18 @@ public partial class RdpViewModel : ObservableObject, IDisposable
 
     private void HandleStatus(string message)
     {
+        // "RDP GFX surface codec RemoteFX progressive v2 (id=0x.. context=..)."
+        // Each distinct codec reports once per connection; collect them for
+        // the monitoring overlay.
+        if (message.StartsWith("RDP GFX surface codec ", StringComparison.Ordinal))
+        {
+            var rest = message.Substring("RDP GFX surface codec ".Length);
+            var cut = rest.IndexOf(" (", StringComparison.Ordinal);
+            var codec = cut > 0 ? rest[..cut] : rest.TrimEnd('.');
+            if (codec.Length > 0 && _monitorCodecs.Add(codec))
+                MonitorCodecText = string.Join(" + ", _monitorCodecs);
+        }
+
         switch (RdpReconnectStatus.Classify(message))
         {
             case RdpReconnectPhase.ConnectionLost:
@@ -971,6 +1004,78 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Shows or hides the session monitoring overlay, driven by the floating
+    /// connection bar toggle. While visible a one-second timer refreshes the
+    /// frame rate, transport rates, latency, codec and resolution readouts.
+    /// </summary>
+    [RelayCommand]
+    public void ToggleMonitorOverlay()
+    {
+        IsMonitorOverlayVisible = !IsMonitorOverlayVisible;
+        if (IsMonitorOverlayVisible)
+        {
+            // Snapshot the counters so the first tick shows a real rate
+            // instead of the whole session's traffic divided by one second.
+            _monitorLastSample = DateTimeOffset.UtcNow;
+            _monitorFrameCount = 0;
+            _client.TryGetTransferStats(out _monitorLastBytesIn, out _monitorLastBytesOut);
+            _monitorStatsTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _monitorStatsTimer.Tick -= OnMonitorStatsTimerTick;
+            _monitorStatsTimer.Tick += OnMonitorStatsTimerTick;
+            _monitorStatsTimer.Start();
+            UpdateMonitorStats();
+            return;
+        }
+
+        _monitorStatsTimer?.Stop();
+    }
+
+    private void OnMonitorStatsTimerTick(object? sender, EventArgs e) => UpdateMonitorStats();
+
+    private void UpdateMonitorStats()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var elapsed = (now - _monitorLastSample).TotalSeconds;
+        if (elapsed <= 0)
+            return;
+
+        // OnFramebufferUpdated and this timer both run on the UI thread, so
+        // the counter needs no interlocked access.
+        var fps = _monitorFrameCount / elapsed;
+        _monitorFrameCount = 0;
+        MonitorFpsText = $"{fps:0} fps";
+
+        if (_client.TryGetTransferStats(out var bytesIn, out var bytesOut))
+        {
+            var down = bytesIn >= _monitorLastBytesIn ? bytesIn - _monitorLastBytesIn : 0;
+            var up = bytesOut >= _monitorLastBytesOut ? bytesOut - _monitorLastBytesOut : 0;
+            MonitorDownText = FormatByteRate(down / elapsed);
+            MonitorUpText = FormatByteRate(up / elapsed);
+            _monitorLastBytesIn = bytesIn;
+            _monitorLastBytesOut = bytesOut;
+        }
+        else
+        {
+            MonitorDownText = "—";
+            MonitorUpText = "—";
+        }
+
+        MonitorLatencyText = _lastLinkLatencyMs is { } latencyMs ? $"{latencyMs:0} ms" : "—";
+        MonitorResolutionText = RemoteWidth > 0 && RemoteHeight > 0 ? $"{RemoteWidth}×{RemoteHeight}" : "—";
+        MonitorCodecText = _monitorCodecs.Count > 0 ? string.Join(" + ", _monitorCodecs) : "—";
+        _monitorLastSample = now;
+    }
+
+    private static string FormatByteRate(double bytesPerSecond) => bytesPerSecond switch
+    {
+        >= 1024 * 1024 * 1024 => $"{bytesPerSecond / (1024 * 1024 * 1024):0.00} GB/s",
+        >= 1024 * 1024 => $"{bytesPerSecond / (1024 * 1024):0.00} MB/s",
+        >= 1024 => $"{bytesPerSecond / 1024:0.0} KB/s",
+        > 0 => $"{bytesPerSecond:0} B/s",
+        _ => "0 B/s"
+    };
+
+    /// <summary>
     /// Describes a layout by the fields that actually reach the server, so two
     /// requests that would produce the same monitor set compare equal.
     /// </summary>
@@ -1042,6 +1147,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         {
             try
             {
+                _monitorFrameCount++;
                 DisposeRetiredFrames();
                 var target = GetTargetBitmap(e.Width, e.Height);
                 using (var locked = target.Lock())
@@ -1157,11 +1263,14 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         if (value)
         {
             StartLinkQualityProbe();
+            if (IsMonitorOverlayVisible)
+                _monitorStatsTimer?.Start();
             return;
         }
 
         StopLinkQualityProbe();
         LinkQualityLevel = 0;
+        _monitorStatsTimer?.Stop();
     }
 
     private void StartLinkQualityProbe()
@@ -1202,6 +1311,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
             stopwatch.Stop();
 
             var latency = stopwatch.Elapsed.TotalMilliseconds;
+            _lastLinkLatencyMs = latency;
             LinkQualityLevel = latency switch
             {
                 <= 50 => 4,
@@ -1223,6 +1333,8 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         StopLinkQualityProbe();
+        _monitorStatsTimer?.Stop();
+        _monitorStatsTimer = null;
         StopOutputSuppressDebounce();
         _outputSuppressDebounceTimer = null;
         _resizeReconnectCts?.Cancel();

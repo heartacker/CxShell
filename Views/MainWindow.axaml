@@ -1117,7 +1117,8 @@
                                        QualityLevel="{Binding SelectedTab.Rdp.LinkQualityLevel}"
                                        IsQualityVisible="{Binding SelectedTab.IsRdpSession}"
                                        ColorQuality="{Binding SelectedTab.Rdp.ColorQuality}"
-                                       ShowQualityMenu="{Binding SelectedTab.IsRdpSession}"/>
+                                       ShowQualityMenu="{Binding SelectedTab.IsRdpSession}"
+                                       IsMonitorOverlayActive="{Binding SelectedTab.Rdp.IsMonitorOverlayVisible}"/>
         <Grid Grid.RowSpan="4"
               ZIndex="300"
               IsVisible="{Binding CommandPalette.IsOpen}">

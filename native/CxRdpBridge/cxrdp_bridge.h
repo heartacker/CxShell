@@ -52,7 +52,7 @@ typedef int (*cxrdp_certificate_callback)(
     const char* previous_fingerprint,
     uint32_t flags);
 
-#define CX_RDP_BRIDGE_API_VERSION 18u
+#define CX_RDP_BRIDGE_API_VERSION 19u
 #define CX_RDP_CAPABILITY_CLIPBOARD 0x00000001u
 #define CX_RDP_CAPABILITY_DRIVE_REDIRECTION 0x00000002u
 #define CX_RDP_CAPABILITY_AUDIO_PLAYBACK 0x00000004u
@@ -104,6 +104,11 @@ typedef int (*cxrdp_certificate_callback)(
    0 = H.264 off, 1 = AVC444 (full chroma, default),
    2 = AVC420 (4:2:0, ~30% less bandwidth at slightly softer colour). */
 #define CX_RDP_CAPABILITY_H264_MODE 0x00400000u
+
+/* API 19: cxrdp_get_transfer_stats reports cumulative transport counters
+   (freerdp_get_stats) for session monitoring overlays. Safe to poll from
+   another thread while the worker runs. */
+#define CX_RDP_CAPABILITY_TRANSFER_STATS 0x00800000u
 
 typedef struct CxRdpMonitorRect
 {
@@ -241,6 +246,11 @@ CX_RDP_API int cxrdp_set_h264_enabled(void* handle, int enabled);
 /* Select the H.264 chroma tier: 0 = off, 1 = AVC444 (default), 2 = AVC420.
    Configure before connecting. Requires CX_RDP_CAPABILITY_H264_MODE (API 18). */
 CX_RDP_API int cxrdp_set_h264_mode(void* handle, int mode);
+
+/* Cumulative transport byte counters for monitoring. Returns 0 on success
+   and fills the out values. Requires CX_RDP_CAPABILITY_TRANSFER_STATS
+   (API 19); safe to poll while the session is connected. */
+CX_RDP_API int cxrdp_get_transfer_stats(void* handle, uint64_t* bytes_in, uint64_t* bytes_out);
 
 /* Ask the server to stop (suppress != 0) or resume sending display updates
    for the whole session (TS_SUPPRESS_OUTPUT, the PDU mstsc sends on
