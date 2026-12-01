@@ -385,6 +385,14 @@ public class ApplicationSettings
     public bool ConfirmExternalLaunch { get; set; } = true;
     public bool RegisterExternalUrlProtocols { get; set; }
     public List<string> TrustedExternalLaunchTargets { get; set; } = new();
+    /// <summary>
+    /// Global default session settings materialized into every newly created
+    /// session. The template is sanitized through <c>SessionDefaultsService</c>
+    /// before it is stored: identity fields (name/host/port/username), every
+    /// kind of credential and the per-session proxy configuration are never
+    /// part of the defaults. Null means the built-in defaults are in effect.
+    /// </summary>
+    public SessionInfo? SessionDefaults { get; set; }
 }
 
 public class SessionInfo
