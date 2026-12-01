@@ -14,6 +14,7 @@ namespace CxShell.ViewModels;
 public enum SettingsSection
 {
     Application,
+    SessionDefaults,
     Agent,
     ConnectionAudit,
     SessionRecordings,
@@ -57,8 +58,10 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
     public ApplicationSettingsViewModel ApplicationSettings { get; }
     public ConnectionAuditViewModel ConnectionAudit { get; }
     public SessionRecordingViewModel SessionRecordings { get; }
+    public SessionDefaultsViewModel SessionDefaults { get; }
 
     public SettingsNavigationItemViewModel ApplicationNavigation { get; }
+    public SettingsNavigationItemViewModel SessionDefaultsNavigation { get; }
     public SettingsNavigationItemViewModel AgentNavigation { get; }
     public SettingsNavigationItemViewModel AuditNavigation { get; }
     public SettingsNavigationItemViewModel RecordingsNavigation { get; }
@@ -74,6 +77,8 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
     public string TitleText => Text("Settings.Title");
     public string ApplicationTitleText => Text("Settings.Application");
     public string ApplicationDescriptionText => Text("Settings.ApplicationDescription");
+    public string SessionDefaultsTitleText => Text("Settings.SessionDefaults");
+    public string SessionDefaultsDescriptionText => Text("Settings.SessionDefaultsDescription");
     public string AgentTitleText => Text("Settings.Agent");
     public string AgentDescriptionText => Text("Settings.AgentDescription");
     public string AuditTitleText => Text("Settings.ConnectionAudit");
@@ -134,6 +139,7 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
     public string CloseText => Text("ApplicationSettings.Close");
 
     public bool IsApplicationSelected => SelectedSection == SettingsSection.Application;
+    public bool IsSessionDefaultsSelected => SelectedSection == SettingsSection.SessionDefaults;
     public bool IsAgentSelected => SelectedSection == SettingsSection.Agent;
     public bool IsAuditSelected => SelectedSection == SettingsSection.ConnectionAudit;
     public bool IsRecordingsSelected => SelectedSection == SettingsSection.SessionRecordings;
@@ -143,6 +149,7 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
 
     public string SelectedTitleText => SelectedSection switch
     {
+        SettingsSection.SessionDefaults => SessionDefaultsTitleText,
         SettingsSection.ConnectionAudit => AuditTitleText,
         SettingsSection.Agent => AgentTitleText,
         SettingsSection.SessionRecordings => RecordingsTitleText,
@@ -154,6 +161,7 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
 
     public string SelectedDescriptionText => SelectedSection switch
     {
+        SettingsSection.SessionDefaults => SessionDefaultsDescriptionText,
         SettingsSection.ConnectionAudit => AuditDescriptionText,
         SettingsSection.Agent => AgentDescriptionText,
         SettingsSection.SessionRecordings => RecordingsDescriptionText,
@@ -170,7 +178,10 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
         Action<string> applyTheme,
         ConnectionAuditService connectionAuditService,
         string appVersion,
-        ICommand checkForUpdatesCommand)
+        ICommand checkForUpdatesCommand,
+        Func<Task> editSessionDefaults,
+        Func<SessionDefaultsCategory, int> applySessionDefaultsToExistingSessions,
+        Func<int> getSessionCount)
     {
         if (settings == null)
             throw new ArgumentNullException(nameof(settings));
@@ -185,10 +196,19 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
             applyTheme);
         ConnectionAudit = new ConnectionAuditViewModel(connectionAuditService);
         SessionRecordings = new SessionRecordingViewModel(SessionRecordingService.Shared.Store);
+        SessionDefaults = new SessionDefaultsViewModel(
+            settings,
+            saveSettings,
+            editSessionDefaults,
+            applySessionDefaultsToExistingSessions,
+            getSessionCount);
 
         ApplicationNavigation = new SettingsNavigationItemViewModel(
             ApplicationTitleText,
             CreateIcon(AntDesignIconKind.SettingOutlined));
+        SessionDefaultsNavigation = new SettingsNavigationItemViewModel(
+            SessionDefaultsTitleText,
+            CreateIcon(AntDesignIconKind.AppstoreOutlined));
         AgentNavigation = new SettingsNavigationItemViewModel(
             AgentTitleText,
             CreateIcon(AntDesignIconKind.RobotOutlined));
@@ -229,6 +249,9 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
     private void SelectApplication() => Select(SettingsSection.Application);
 
     [RelayCommand]
+    private void SelectSessionDefaults() => Select(SettingsSection.SessionDefaults);
+
+    [RelayCommand]
     private void SelectAgent() => Select(SettingsSection.Agent);
 
     [RelayCommand]
@@ -251,11 +274,13 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
         _localization.LanguageChanged -= OnLanguageChanged;
         ApplicationSettings.Dispose();
         SessionRecordings.Dispose();
+        SessionDefaults.Release();
     }
 
     partial void OnSelectedSectionChanged(SettingsSection value)
     {
         OnPropertyChanged(nameof(IsApplicationSelected));
+        OnPropertyChanged(nameof(IsSessionDefaultsSelected));
         OnPropertyChanged(nameof(IsAgentSelected));
         OnPropertyChanged(nameof(IsAuditSelected));
         OnPropertyChanged(nameof(IsRecordingsSelected));
@@ -271,6 +296,8 @@ public partial class SettingsCenterViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TitleText));
         OnPropertyChanged(nameof(ApplicationTitleText));
         OnPropertyChanged(nameof(ApplicationDescriptionText));
+        OnPropertyChanged(nameof(SessionDefaultsTitleText));
+        OnPropertyChanged(nameof(SessionDefaultsDescriptionText));
         OnPropertyChanged(nameof(AgentTitleText));
         OnPropertyChanged(nameof(AgentDescriptionText));
         OnPropertyChanged(nameof(AuditTitleText));

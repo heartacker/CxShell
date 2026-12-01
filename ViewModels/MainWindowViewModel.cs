@@ -661,6 +661,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (options.SessionRequest != null)
         {
             var request = options.SessionRequest;
+            ApplyQuickConnectDefaults(request.Session);
             await ConnectSession(
                 request.Session,
                 request.ForceAuthPrompt ? null : request.Password,
@@ -737,10 +738,25 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         }
 
         _connectionAuditService.RecordExternalLaunch(request, "accepted");
+        var quickConnectSession = parsedSession ?? request.CreateSession();
+        ApplyQuickConnectDefaults(quickConnectSession);
         await ConnectSession(
-            parsedSession ?? request.CreateSession(),
+            quickConnectSession,
             ignoreSuppliedCredential ? null : request.Password,
             request.InitialRemoteDirectory);
+    }
+
+    /// <summary>
+    /// Quick-connect sessions (URL, external launch, command line) also start
+    /// from the global defaults; the remote directory explicitly carried by
+    /// the URL survives the materialization.
+    /// </summary>
+    private void ApplyQuickConnectDefaults(SessionInfo session)
+    {
+        var explicitRemoteDirectory = session.SftpRemoteStartDirectory;
+        SessionDefaultsService.Apply(session, _sessionTreeVm.Settings.SessionDefaults);
+        if (!string.IsNullOrEmpty(explicitRemoteDirectory))
+            session.SftpRemoteStartDirectory = explicitRemoteDirectory;
     }
 
     private static string GetExternalLaunchOriginKey(ExternalLaunchOrigin origin)
@@ -2160,8 +2176,46 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task NewSession()
     {
+        // Fast path: identity only, everything else comes from the global
+        // default template that CreateSession already materialized.
+        var viewModel = new NewSessionViewModel(
+            _sessionTreeVm.CreateSession(),
+            _sessionTreeVm.GetGroupOptions());
+        var dialog = new NewSessionDialog { DataContext = viewModel };
+
+        var owner = GetMainWindow();
+        if (owner != null)
+            await dialog.ShowDialog(owner);
+
+        if (dialog.OpenAdvanced)
+        {
+            // The user wants the full editor: hand over the draft (identity
+            // typed so far plus the materialized defaults) without saving.
+            await AddSessionWithFullEditor(viewModel.BuildDraft());
+            return;
+        }
+
+        if (dialog.SavedSession == null)
+            return;
+
+        _sessionTreeVm.AddSession(dialog.SavedSession);
+        if (dialog.ShouldConnect)
+        {
+            CloseSessionManagerWindow();
+            await ConnectSession(dialog.SavedSession);
+        }
+    }
+
+    /// <summary>
+    /// Adds a session through the full properties dialog, used by the
+    /// "Advanced settings..." hand-off from the quick-create dialog. The first
+    /// save adds the session; later saves (the dialog stays open after Save)
+    /// update it.
+    /// </summary>
+    private async Task AddSessionWithFullEditor(SessionInfo draft)
+    {
         var dialog = new SessionEditDialog();
-        var vm = new SessionEditViewModel(_sessionTreeVm.CreateSession());
+        var vm = new SessionEditViewModel(draft);
         dialog.DataContext = vm;
         SessionInfo? savedSession = null;
         var sessionAdded = false;
@@ -2178,17 +2232,39 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             _sessionTreeVm.UpdateSession(session);
         };
 
-        var lifetime = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
-        if (lifetime?.MainWindow != null)
-        {
-            await dialog.ShowDialog(lifetime.MainWindow);
-        }
+        var owner = GetMainWindow();
+        if (owner != null)
+            await dialog.ShowDialog(owner);
 
         if (dialog.ShouldConnect && savedSession != null)
         {
             CloseSessionManagerWindow();
             await ConnectSession(savedSession);
         }
+    }
+
+    /// <summary>
+    /// Opens the full properties dialog in defaults scope: identity and
+    /// credentials stay hidden, saving persists the sanitized template into
+    /// the global application settings.
+    /// </summary>
+    private async Task EditSessionDefaults()
+    {
+        var template = _sessionTreeVm.Settings.SessionDefaults ?? new SessionInfo();
+        var dialog = new SessionEditDialog
+        {
+            DataContext = new SessionEditViewModel(template, isSessionScope: false)
+        };
+        dialog.SessionSaved += saved => _sessionTreeVm.UpdateSessionDefaults(saved);
+
+        var owner = GetMainWindow();
+        if (owner != null)
+            await dialog.ShowDialog(owner);
+    }
+
+    private int ApplySessionDefaultsToExistingSessions(SessionDefaultsCategory categories)
+    {
+        return _sessionTreeVm.ApplyDefaultsToExistingSessions(categories);
     }
 
     [RelayCommand]
@@ -2268,7 +2344,10 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             ApplyThemeMode,
             _connectionAuditService,
             BuildAppVersion(),
-            CheckForUpdatesCommand);
+            CheckForUpdatesCommand,
+            EditSessionDefaults,
+            ApplySessionDefaultsToExistingSessions,
+            () => _sessionTreeVm.GetAllSessions().Count);
         viewModel.Select(section);
         _settingsCenterWindow = new SettingsCenterWindow(viewModel);
         _settingsCenterWindow.Closed += (_, _) => _settingsCenterWindow = null;
