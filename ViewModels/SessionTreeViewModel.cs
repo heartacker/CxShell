@@ -1272,6 +1272,7 @@ public partial class SessionTreeViewModel : ObservableObject
             RdpDisableWallpaper = source.RdpDisableWallpaper,
             RdpGraphicsPipelineEnabled = source.RdpGraphicsPipelineEnabled,
             RdpH264Enabled = source.RdpH264Enabled,
+            RdpH264Chroma420 = source.RdpH264Chroma420,
             RdpRedirectDrives = source.RdpRedirectDrives,
             RdpDriveName = source.RdpDriveName,
             RdpDrivePath = source.RdpDrivePath,

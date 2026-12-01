@@ -74,6 +74,8 @@
                                        ShowKeepTaskbarButton="True"
                                        Endpoint="{Binding Session.Host}"
                                        QualityLevel="{Binding Rdp.LinkQualityLevel}"
-                                       IsQualityVisible="{Binding IsRdpSession}"/>
+                                       IsQualityVisible="{Binding IsRdpSession}"
+                                       ColorQuality="{Binding Rdp.ColorQuality}"
+                                       ShowQualityMenu="{Binding IsRdpSession}"/>
     </Grid>
 </atom:Window>

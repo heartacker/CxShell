@@ -118,6 +118,8 @@ public sealed class RdpBridgeClient : IDisposable
     private const uint CertificateCapability = 0x00100000;
     private const uint SuppressOutputApiVersion = 17;
     private const uint SuppressOutputCapability = 0x00200000;
+    private const uint H264ModeApiVersion = 18;
+    private const uint H264ModeCapability = 0x00400000;
     private const int CertificateDecisionReject = 0;
     private const int CertificateDecisionAccept = 1;
     private static readonly object DebugLogLock = new();
@@ -348,20 +350,42 @@ public sealed class RdpBridgeClient : IDisposable
                                   (nativeCapabilities & SuppressOutputCapability) != 0;
         if (nativeApiVersion >= GfxApiVersion && (nativeCapabilities & GfxCapability) != 0)
         {
-            var gfxRequested = GraphicsPipelineForcedOn || session.RdpGraphicsPipelineEnabled;
+            // The graphics pipeline streams 32 bpp surface commands: while EGFX
+            // is active the server ignores the negotiated colour depth, so a
+            // session at 8/15/16/24 bpp must fall back to bitmap updates for
+            // the depth to actually reach the wire (mstsc disables the
+            // pipeline for its 16-bit mode for the same reason).
+            var gfxRequested = colorDepth >= 32 &&
+                               (GraphicsPipelineForcedOn || session.RdpGraphicsPipelineEnabled);
             TryInvokeOptionalNative("cxrdp_set_graphics_pipeline", () =>
             {
                 var gfxResult = NativeMethods.cxrdp_set_graphics_pipeline(_handle, gfxRequested ? 1 : 0);
-                DebugLog($"graphics pipeline requested={gfxRequested} session={session.RdpGraphicsPipelineEnabled} env={GraphicsPipelineForcedOn} result={gfxResult}");
+                DebugLog($"graphics pipeline requested={gfxRequested} session={session.RdpGraphicsPipelineEnabled} env={GraphicsPipelineForcedOn} colorDepth={colorDepth} result={gfxResult}");
             });
             if ((nativeCapabilities & GfxH264Capability) != 0)
             {
                 var h264Requested = gfxRequested && session.RdpH264Enabled;
-                TryInvokeOptionalNative("cxrdp_set_h264_enabled", () =>
+                // API 18+: select the chroma tier. AVC420 (4:2:0) halves the
+                // colour information for roughly 30% less bandwidth at the
+                // same H.264 smoothness; AVC444 keeps text crisp. Older
+                // bridges only expose the AVC444-or-off switch.
+                if (nativeApiVersion >= H264ModeApiVersion && (nativeCapabilities & H264ModeCapability) != 0)
                 {
-                    var h264Result = NativeMethods.cxrdp_set_h264_enabled(_handle, h264Requested ? 1 : 0);
-                    DebugLog($"graphics pipeline h264 requested={h264Requested} result={h264Result}");
-                });
+                    var h264Mode = h264Requested ? (session.RdpH264Chroma420 ? 2 : 1) : 0;
+                    TryInvokeOptionalNative("cxrdp_set_h264_mode", () =>
+                    {
+                        var h264Result = NativeMethods.cxrdp_set_h264_mode(_handle, h264Mode);
+                        DebugLog($"graphics pipeline h264 mode={h264Mode} requested={h264Requested} chroma420={session.RdpH264Chroma420} result={h264Result}");
+                    });
+                }
+                else
+                {
+                    TryInvokeOptionalNative("cxrdp_set_h264_enabled", () =>
+                    {
+                        var h264Result = NativeMethods.cxrdp_set_h264_enabled(_handle, h264Requested ? 1 : 0);
+                        DebugLog($"graphics pipeline h264 requested={h264Requested} result={h264Result}");
+                    });
+                }
             }
         }
         else
@@ -1742,7 +1766,10 @@ public sealed class RdpBridgeClient : IDisposable
 
     private static int ResolveColorDepth(string? value)
     {
-        return int.TryParse(value, out var parsed) && parsed is 15 or 16 or 24 or 32
+        // "Auto" and any legacy value resolve to 32 bpp; 8 is the palettized
+        // 256-colour tier the server sends as palette bitmaps, which FreeRDP
+        // converts into the BGRA32 GDI buffer.
+        return int.TryParse(value, out var parsed) && parsed is 8 or 15 or 16 or 24 or 32
             ? parsed
             : 32;
     }
@@ -1976,6 +2003,9 @@ public sealed class RdpBridgeClient : IDisposable
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern int cxrdp_set_h264_enabled(IntPtr handle, int enabled);
+
+        [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int cxrdp_set_h264_mode(IntPtr handle, int mode);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr cxrdp_get_last_error(IntPtr handle);

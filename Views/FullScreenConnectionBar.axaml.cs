@@ -54,6 +54,12 @@ public partial class FullScreenConnectionBar : UserControl
     public static readonly StyledProperty<bool> IsQualityVisibleProperty =
         AvaloniaProperty.Register<FullScreenConnectionBar, bool>(nameof(IsQualityVisible), true);
 
+    public static readonly StyledProperty<string?> ColorQualityProperty =
+        AvaloniaProperty.Register<FullScreenConnectionBar, string?>(nameof(ColorQuality));
+
+    public static readonly StyledProperty<bool> ShowQualityMenuProperty =
+        AvaloniaProperty.Register<FullScreenConnectionBar, bool>(nameof(ShowQualityMenu));
+
     private readonly DispatcherTimer _revealTimer;
     private readonly DispatcherTimer _hideTimer;
     private TopLevel? _topLevel;
@@ -69,6 +75,12 @@ public partial class FullScreenConnectionBar : UserControl
         _revealTimer.Tick += OnRevealTimerTick;
         _hideTimer = new DispatcherTimer { Interval = AutoHideDelay };
         _hideTimer.Tick += OnHideTimerTick;
+
+        // The quality dropdown is a real submenu, so while it is open the bar
+        // must not auto-hide under the pointer that moved into the popup. The
+        // menu item type has no public SubmenuClosed event, so track the
+        // IsSubMenuOpen property instead.
+        QualityMenuRoot.PropertyChanged += OnQualityMenuRootPropertyChanged;
 
         ApplyLocalizedText();
         UpdatePinVisual();
@@ -90,6 +102,13 @@ public partial class FullScreenConnectionBar : UserControl
     public event Action<RdpWorkspaceTabItem>? TabSelected;
     public event Action<RdpWorkspaceTabItem>? TabCloseRequested;
     public event Action<Control>? MultiMonitorRequested;
+
+    /// <summary>
+    /// Raised with one of "Auto", "32", "24", "16", "15", "8" when the user
+    /// picks a picture quality; the host routes it to the session's
+    /// <see cref="RdpViewModel.SetColorQualityCommand"/>.
+    /// </summary>
+    public event Action<string>? ColorQualitySelected;
     public event Action? TaskbarModeToggleRequested;
     public event Action? KeepTaskbarToggleRequested;
     public event Action? ToggleFullScreenRequested;
@@ -158,6 +177,20 @@ public partial class FullScreenConnectionBar : UserControl
             TaskbarModeButton.IsVisible = value;
             UpdateExtraActionsDivider();
         }
+    }
+
+    /// <summary>Current picture quality ("Auto"/"32"/"24"/"16"/"15"/"8"), for the menu check mark.</summary>
+    public string? ColorQuality
+    {
+        get => GetValue(ColorQualityProperty);
+        set => SetValue(ColorQualityProperty, value);
+    }
+
+    /// <summary>Whether the picture-quality menu is offered at all (RDP sessions only).</summary>
+    public bool ShowQualityMenu
+    {
+        get => GetValue(ShowQualityMenuProperty);
+        set => SetValue(ShowQualityMenuProperty, value);
     }
 
     public string TaskbarModeLabel
@@ -288,8 +321,59 @@ public partial class FullScreenConnectionBar : UserControl
 
     private void UpdateExtraActionsDivider()
     {
-        ExtraActionsDivider.IsVisible = MultiMonitorButton.IsVisible || TaskbarModeButton.IsVisible;
+        ExtraActionsDivider.IsVisible = MultiMonitorButton.IsVisible || TaskbarModeButton.IsVisible || QualityMenu.IsVisible;
     }
+
+    private void OnQualityMenuRootPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property?.Name == "IsSubMenuOpen")
+            SetExternalPopupOpen(e.NewValue is true);
+    }
+
+    private void OnQualityMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        var value = QualityValueOf(sender);
+        if (value == null)
+            return;
+
+        ColorQualitySelected?.Invoke(value);
+        InteractionCompleted?.Invoke();
+    }
+
+    private string? QualityValueOf(object? sender)
+    {
+        if (ReferenceEquals(sender, QualityAutoItem))
+            return "Auto";
+        if (ReferenceEquals(sender, Quality32Item))
+            return "32";
+        if (ReferenceEquals(sender, Quality24Item))
+            return "24";
+        if (ReferenceEquals(sender, Quality16Item))
+            return "16";
+        if (ReferenceEquals(sender, Quality15Item))
+            return "15";
+        if (ReferenceEquals(sender, Quality8Item))
+            return "8";
+        return null;
+    }
+
+    /// <summary>
+    /// Refreshes the quality menu item labels and moves the check mark to the
+    /// active tier. Called on localization changes and whenever the bound
+    /// ColorQuality changes.
+    /// </summary>
+    private void UpdateQualityTexts()
+    {
+        var current = string.IsNullOrEmpty(ColorQuality) ? "Auto" : ColorQuality;
+        QualityAutoItem.Header = MarkActive(Text("Rdp.Quality.Auto"), current == "Auto");
+        Quality32Item.Header = MarkActive(Text("Rdp.Quality.32"), current == "32");
+        Quality24Item.Header = MarkActive(Text("Rdp.Quality.24"), current == "24");
+        Quality16Item.Header = MarkActive(Text("Rdp.Quality.16"), current == "16");
+        Quality15Item.Header = MarkActive(Text("Rdp.Quality.15"), current == "15");
+        Quality8Item.Header = MarkActive(Text("Rdp.Quality.8"), current == "8");
+    }
+
+    private static string MarkActive(string text, bool isActive) => isActive ? "✓ " + text : text;
 
     /// <summary>
     /// Accents the multi-monitor entry while a layout is in force. Clearing the
@@ -489,6 +573,19 @@ public partial class FullScreenConnectionBar : UserControl
         if (change.Property == IsQualityVisibleProperty)
         {
             SignalPanel.IsVisible = IsQualityVisible;
+            return;
+        }
+
+        if (change.Property == ColorQualityProperty)
+        {
+            UpdateQualityTexts();
+            return;
+        }
+
+        if (change.Property == ShowQualityMenuProperty)
+        {
+            QualityMenu.IsVisible = ShowQualityMenu;
+            UpdateExtraActionsDivider();
         }
     }
 
@@ -686,6 +783,9 @@ public partial class FullScreenConnectionBar : UserControl
         AtomToolTip.SetTip(
             KeepTaskbarButton,
             Text(IsKeepTaskbarActive ? "FullScreenBar.Immersive" : "FullScreenBar.KeepTaskbar"));
+        QualityMenuHeaderText.Text = Text("Rdp.Quality");
+        AtomToolTip.SetTip(QualityMenuRoot, Text("Rdp.QualityTip"));
+        UpdateQualityTexts();
         AtomToolTip.SetTip(MinimizeButton, Text("FullScreenBar.Minimize"));
         AtomToolTip.SetTip(RestoreButton, Text("FullScreenBar.Restore"));
         AtomToolTip.SetTip(FullScreenButton, Text("FullScreenBar.ToggleFullScreen"));

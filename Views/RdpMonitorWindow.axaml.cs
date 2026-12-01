@@ -72,6 +72,9 @@ public partial class RdpMonitorWindow : AtomUI.Desktop.Controls.Window
         FloatingBar.TaskbarModeToggleRequested += OnToggleImmersiveModeClick;
         FloatingBar.CloseRequested += (_, _) => _onCloseRequested(_monitorIndex);
         FloatingBar.InteractionCompleted += () => SliceSurface.Focus();
+        FloatingBar.ShowQualityMenu = true;
+        FloatingBar.ColorQuality = _vm.ColorQuality;
+        FloatingBar.ColorQualitySelected += value => _vm.SetColorQuality(value);
         FloatingBar.DragRestoreRequested += e =>
         {
             if (!_isWindowed)
@@ -248,6 +251,10 @@ public partial class RdpMonitorWindow : AtomUI.Desktop.Controls.Window
         {
             SliceSurface.Source = _vm.Framebuffer;
             SliceSurface.InvalidateVisual();
+        }
+        else if (e.PropertyName == nameof(RdpViewModel.ColorQuality))
+        {
+            FloatingBar.ColorQuality = _vm.ColorQuality;
         }
     }
 

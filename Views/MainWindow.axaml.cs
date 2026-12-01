@@ -94,6 +94,8 @@ public partial class MainWindow : AtomWindow
         FullScreenConnectionBar.CloseRequested += OnFullScreenBarClose;
         FullScreenConnectionBar.PinnedChanged += OnFullScreenBarPinnedChanged;
         FullScreenConnectionBar.MultiMonitorRequested += OnFullScreenBarMultiMonitorRequested;
+        FullScreenConnectionBar.ColorQualitySelected += OnFullScreenBarQualitySelected;
+        Services.LocalizationService.Shared.LanguageChanged += (_, _) => UpdateTitleQualityMenu();
         PropertyChanged += OnMainWindowPropertyChanged;
 
         var vm = new MainWindowViewModel();
@@ -1683,6 +1685,7 @@ public partial class MainWindow : AtomWindow
         FullScreenConnectionBar.IsMultiMonitorEnabled =
             rdpView?.DataContext is RdpViewModel { SupportsMultiMonitor: true, IsConnected: true };
         FullScreenConnectionBar.IsMultiMonitorActive = rdpView?.IsMultiMonitorActive == true;
+        UpdateTitleQualityMenu();
         AttachConnectionBarMonitorSource(vm.SelectedTab);
     }
 
@@ -1711,7 +1714,8 @@ public partial class MainWindow : AtomWindow
     {
         if (e.PropertyName is not (nameof(RdpViewModel.IsConnected) or
                                    nameof(RdpViewModel.SupportsMultiMonitor) or
-                                   nameof(RdpViewModel.IsMultiMonitorActive)))
+                                   nameof(RdpViewModel.IsMultiMonitorActive) or
+                                   nameof(RdpViewModel.ColorQuality)))
             return;
 
         if (DataContext is MainWindowViewModel vm)
@@ -1751,6 +1755,61 @@ public partial class MainWindow : AtomWindow
             Avalonia.Controls.PlacementMode.Bottom,
             FullScreenConnectionBar.SetExternalPopupOpen);
     }
+
+    private void OnFullScreenBarQualitySelected(string value)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.SelectedTab?.Rdp?.SetColorQuality(value);
+    }
+
+    private void OnTitleQualityMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+            return;
+
+        var value = TitleQualityValueOf(sender);
+        if (value != null)
+            vm.SelectedTab?.Rdp?.SetColorQuality(value);
+    }
+
+    private string? TitleQualityValueOf(object? sender)
+    {
+        if (ReferenceEquals(sender, TitleQualityAutoItem))
+            return "Auto";
+        if (ReferenceEquals(sender, TitleQuality32Item))
+            return "32";
+        if (ReferenceEquals(sender, TitleQuality24Item))
+            return "24";
+        if (ReferenceEquals(sender, TitleQuality16Item))
+            return "16";
+        if (ReferenceEquals(sender, TitleQuality15Item))
+            return "15";
+        if (ReferenceEquals(sender, TitleQuality8Item))
+            return "8";
+        return null;
+    }
+
+    /// <summary>
+    /// Refreshes the title-bar picture-quality menu for the selected RDP tab:
+    /// localized labels plus a check mark on the active tier. Routed through
+    /// tab selection changes, view-model quality changes and language changes.
+    /// </summary>
+    private void UpdateTitleQualityMenu()
+    {
+        var current = (DataContext as MainWindowViewModel)?.SelectedTab?.Rdp is { } rdp
+            ? RdpViewModel.NormalizeColorQuality(rdp.ColorQuality)
+            : null;
+        TitleQualityAutoItem.Header = MarkQuality(Text("Rdp.Quality.Auto"), current == "Auto");
+        TitleQuality32Item.Header = MarkQuality(Text("Rdp.Quality.32"), current == "32");
+        TitleQuality24Item.Header = MarkQuality(Text("Rdp.Quality.24"), current == "24");
+        TitleQuality16Item.Header = MarkQuality(Text("Rdp.Quality.16"), current == "16");
+        TitleQuality15Item.Header = MarkQuality(Text("Rdp.Quality.15"), current == "15");
+        TitleQuality8Item.Header = MarkQuality(Text("Rdp.Quality.8"), current == "8");
+    }
+
+    private static string MarkQuality(string text, bool isActive) => isActive ? "✓ " + text : text;
+
+    private static string Text(string key) => Services.LocalizationService.Shared.Text(key);
 
     /// <summary>
     /// Applies the full screen presentation requested by the view model. The

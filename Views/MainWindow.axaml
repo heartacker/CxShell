@@ -231,6 +231,39 @@
                                    Click="OnEnglishLanguageMenuItemClick"/>
                 </atom:MenuItem>
             </atom:Menu>
+            <!-- Picture quality (RDP colour depth) of the selected RDP tab.
+                 Picking a tier reconnects the session at that depth. -->
+            <atom:Menu x:Name="RdpQualityMenu"
+                       SizeType="Small"
+                       IsMotionEnabled="False"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding SelectedTab.IsRdpSession, FallbackValue=False}">
+                <atom:MenuItem x:Name="RdpQualityMenuRoot"
+                               atom:ToolTip.Tip="{Binding RdpQualityToolTip}"
+                               atom:ToolTip.Placement="Bottom">
+                    <atom:MenuItem.Header>
+                        <Grid Width="14"
+                              Height="14"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              ColumnDefinitions="*,*"
+                              RowDefinitions="*,*">
+                            <Rectangle Grid.Row="0" Grid.Column="0" Fill="#E5484D" Margin="0.5"/>
+                            <Rectangle Grid.Row="0" Grid.Column="1" Fill="#46A758" Margin="0.5"/>
+                            <Rectangle Grid.Row="1" Grid.Column="0" Fill="#3E63DD" Margin="0.5"/>
+                            <Rectangle Grid.Row="1" Grid.Column="1" Fill="#8E8E93" Margin="0.5"/>
+                        </Grid>
+                    </atom:MenuItem.Header>
+                    <atom:MenuItem x:Name="TitleQualityAutoItem" Header="Auto" Click="OnTitleQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="TitleQuality32Item" Header="32" Click="OnTitleQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="TitleQuality24Item" Header="24" Click="OnTitleQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="TitleQuality16Item" Header="16" Click="OnTitleQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="TitleQuality15Item" Header="15" Click="OnTitleQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="TitleQuality8Item" Header="8" Click="OnTitleQualityMenuItemClick"/>
+                </atom:MenuItem>
+            </atom:Menu>
             <atom:Button ButtonType="Default"
                          Width="32"
                          Height="30"
@@ -1082,7 +1115,9 @@
                                        IsFullScreenActive="{Binding IsTerminalFullScreen}"
                                        Endpoint="{Binding SelectedTab.Session.Host}"
                                        QualityLevel="{Binding SelectedTab.Rdp.LinkQualityLevel}"
-                                       IsQualityVisible="{Binding SelectedTab.IsRdpSession}"/>
+                                       IsQualityVisible="{Binding SelectedTab.IsRdpSession}"
+                                       ColorQuality="{Binding SelectedTab.Rdp.ColorQuality}"
+                                       ShowQualityMenu="{Binding SelectedTab.IsRdpSession}"/>
         <Grid Grid.RowSpan="4"
               ZIndex="300"
               IsVisible="{Binding CommandPalette.IsOpen}">

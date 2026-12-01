@@ -1810,13 +1810,20 @@
                                                atom:ToolTip.Tip="{Binding [SessionEdit.RdpGraphicsPipelineHint], Source={x:Static services:LocalizationService.Shared}}"
                                                IsChecked="{Binding RdpGraphicsPipelineEnabled, Mode=TwoWay}"/>
 
-                                <atom:CheckBox Grid.Row="18"
-                                               Grid.ColumnSpan="3"
-                                               Margin="20,0,0,0"
-                                               Content="{Binding [SessionEdit.RdpH264], Source={x:Static services:LocalizationService.Shared}}"
-                                               atom:ToolTip.Tip="{Binding [SessionEdit.RdpH264Hint], Source={x:Static services:LocalizationService.Shared}}"
-                                               IsEnabled="{Binding RdpGraphicsPipelineEnabled}"
-                                               IsChecked="{Binding RdpH264Enabled, Mode=TwoWay}"/>
+                                <StackPanel Grid.Row="18"
+                                            Grid.ColumnSpan="3"
+                                            Margin="20,0,0,0"
+                                            Orientation="Horizontal">
+                                    <atom:CheckBox Content="{Binding [SessionEdit.RdpH264], Source={x:Static services:LocalizationService.Shared}}"
+                                                   atom:ToolTip.Tip="{Binding [SessionEdit.RdpH264Hint], Source={x:Static services:LocalizationService.Shared}}"
+                                                   IsEnabled="{Binding RdpGraphicsPipelineEnabled}"
+                                                   IsChecked="{Binding RdpH264Enabled, Mode=TwoWay}"/>
+                                    <atom:CheckBox Margin="16,0,0,0"
+                                                   Content="{Binding [SessionEdit.RdpH264Chroma420], Source={x:Static services:LocalizationService.Shared}}"
+                                                   atom:ToolTip.Tip="{Binding [SessionEdit.RdpH264Chroma420Hint], Source={x:Static services:LocalizationService.Shared}}"
+                                                   IsEnabled="{Binding RdpH264Enabled}"
+                                                   IsChecked="{Binding RdpH264Chroma420, Mode=TwoWay}"/>
+                                </StackPanel>
                             </Grid>
                         </Border>
 

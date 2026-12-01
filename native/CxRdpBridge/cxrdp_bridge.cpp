@@ -128,6 +128,7 @@ struct CxRdpSession
     bool disable_wallpaper = true;
     bool graphics_pipeline_requested = true;
     bool h264_requested = false;
+    bool h264_avc420_requested = false;
     bool gfx_frame_mode = false;
     // EGFX is decoded by FreeRDP's GDI backend, but the client must hand the
     // RdpgfxClientContext to gdi_graphics_pipeline_init(). Without that
@@ -4405,9 +4406,14 @@ void connection_thread(CxRdpSession* session)
                 freerdp_settings_set_bool(settings, FreeRDP_GfxProgressive, TRUE);
                 freerdp_settings_set_bool(settings, FreeRDP_GfxProgressiveV2, TRUE);
                 const BOOL enableH264 = session->h264_requested ? TRUE : FALSE;
+                // AVC444 keeps full chroma for crisp text. Leaving the 444
+                // flags off while GfxH264 stays on advertises only the AVC420
+                // (4:2:0) caps, so the server picks the lower-bandwidth
+                // chroma-subsampled mode instead (mstsc's /gfx:avc420 tier).
+                const BOOL enableAvc444 = session->h264_requested && !session->h264_avc420_requested;
                 freerdp_settings_set_bool(settings, FreeRDP_GfxH264, enableH264);
-                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444, enableH264);
-                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444v2, enableH264);
+                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444, enableAvc444);
+                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444v2, enableAvc444);
                 // A positive FrameAcknowledge makes the client send
                 // RDPGFX_FRAME_ACKNOWLEDGE; without it the server throttles the
                 // graphics channel and may stop streaming frames entirely.
@@ -4793,6 +4799,7 @@ CX_RDP_API uint32_t cxrdp_get_capabilities(void)
                             CX_RDP_CAPABILITY_CLIPBOARD_LOCK |
                             CX_RDP_CAPABILITY_MULTI_MONITOR |
                             CX_RDP_CAPABILITY_GFX_H264 |
+                            CX_RDP_CAPABILITY_H264_MODE |
                             CX_RDP_CAPABILITY_CERTIFICATE_VERIFICATION |
                             CX_RDP_CAPABILITY_SUPPRESS_OUTPUT;
     if (has_native_audio_backend())
@@ -4945,7 +4952,7 @@ CX_RDP_API int cxrdp_connect(
     session->password = password ? password : "";
     session->width = width > 0 ? width : 1024;
     session->height = height > 0 ? height : 768;
-    session->color_depth = color_depth == 15 || color_depth == 16 || color_depth == 24 || color_depth == 32
+    session->color_depth = color_depth == 8 || color_depth == 15 || color_depth == 16 || color_depth == 24 || color_depth == 32
         ? color_depth
         : 32;
     session->successful_security_profile.clear();
@@ -5558,6 +5565,27 @@ CX_RDP_API int cxrdp_set_h264_enabled(void* handle, int enabled)
     }
 
     session->h264_requested = enabled != 0;
+    return 0;
+}
+
+CX_RDP_API int cxrdp_set_h264_mode(void* handle, int mode)
+{
+    auto* session = static_cast<CxRdpSession*>(handle);
+    if (!session)
+        return -1;
+    if (session->running)
+    {
+        set_error(session, "RDP H.264 setting must be configured before connecting.");
+        return -2;
+    }
+    if (mode < 0 || mode > 2)
+    {
+        set_error(session, "RDP H.264 mode must be 0 (off), 1 (AVC444) or 2 (AVC420).");
+        return -3;
+    }
+
+    session->h264_requested = mode > 0;
+    session->h264_avc420_requested = mode == 2;
     return 0;
 }
 

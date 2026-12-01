@@ -179,6 +179,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public string ArrangeText => _localization.Text("Toolbar.Arrange");
     public string ArrangeToolTip => _localization.Text("Toolbar.ArrangeTip");
     public string LanguageToolTip => _localization.Text("Toolbar.LanguageTip");
+    public string RdpQualityToolTip => _localization.Text("Rdp.QualityTip");
     public string HelpText => _localization.Text("Toolbar.Help");
     public string HelpToolTip => _localization.Text("Toolbar.HelpTip");
     public string SettingsText => _localization.Text("Toolbar.Settings");
@@ -1245,6 +1246,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ArrangeText));
         OnPropertyChanged(nameof(ArrangeToolTip));
         OnPropertyChanged(nameof(LanguageToolTip));
+        OnPropertyChanged(nameof(RdpQualityToolTip));
         OnPropertyChanged(nameof(HelpText));
         OnPropertyChanged(nameof(HelpToolTip));
         OnPropertyChanged(nameof(SettingsText));
@@ -2591,6 +2593,17 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public Task OpenRdpInWorkspaceWindowAsync(SessionInfo session) =>
         ConnectRdpSession(session, null, openInWorkspace: true, openInDetached: false);
 
+    /// <summary>
+    /// Persists a runtime picture-quality change made from the title bar or
+    /// the floating connection bar, so the next connection of the session
+    /// starts at the same colour depth. Sessions that are not in the tree
+    /// (quick connects) simply keep the value in memory.
+    /// </summary>
+    private void PersistRdpSessionQuality(SessionInfo session)
+    {
+        _sessionTreeVm.UpdateSessionSecret(session.Id, saved => saved.RdpColorQuality = session.RdpColorQuality);
+    }
+
     public Task OpenRdpInDetachedWindowAsync(SessionInfo session) =>
         ConnectRdpSession(session, null, openInWorkspace: false, openInDetached: true);
 
@@ -2609,7 +2622,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (password == null)
             return;
 
-        var rdp = new RdpViewModel(session, password);
+        var rdp = new RdpViewModel(session, password, PersistRdpSessionQuality);
         var tab = new TerminalTabViewModel(session, rdp);
         RecordAudit(session, ConnectionAuditEventType.ConnectStarted);
 

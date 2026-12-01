@@ -624,6 +624,9 @@ public class SessionInfo
     public string RdpDpiPolicy { get; set; } = "FollowLocal";
     /// <summary>Frame presentation strategy: Auto, Coalesce, FrameMarker or Legacy.</summary>
     public string RdpFrameStrategy { get; set; } = "Auto";
+    // Legal values: "Auto" (32 bpp today), "8", "15", "16", "24", "32".
+    // The depth is negotiated at the RDP handshake, so a runtime change
+    // reconnects the session; 8 is the palettized 256-colour tier.
     public string RdpColorQuality { get; set; } = "32";
     /// <summary>Preferred RDP security mode: Auto, Negotiate, NLA, TLS or RDP.</summary>
     public string RdpSecurityMode { get; set; } = "Auto";
@@ -655,7 +658,17 @@ public class SessionInfo
     /// the pipeline still connect - the bridge retries once without EGFX.
     /// </summary>
     public bool RdpGraphicsPipelineEnabled { get; set; } = true;
-    public bool RdpH264Enabled { get; set; }
+    // Default ON for mstsc parity: modern mstsc prefers AVC444 when the
+    // server supports it, and the smooth path for motion content is
+    // H.264 + 32 bpp. Missing server/decoder support just drops the codec.
+    public bool RdpH264Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Prefer AVC420 (4:2:0 chroma) over AVC444 while H.264 is enabled:
+    /// colour information is halved (~30% less bandwidth), text renders
+    /// slightly softer, smoothness is unchanged. Requires H.264 and EGFX.
+    /// </summary>
+    public bool RdpH264Chroma420 { get; set; }
     public bool RdpRedirectDrives { get; set; }
     public string RdpDriveName { get; set; } = "CxShell";
     public string RdpDrivePath { get; set; } = string.Empty;

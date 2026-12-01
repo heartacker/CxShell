@@ -203,6 +203,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["SessionEdit.RdpEnableClipboardLockHint"] = "Lock clipboard file snapshots during large file transfers so copying other content does not abort transfers.",
         ["SessionEdit.RdpH264"] = "H.264 / AVC444 acceleration",
         ["SessionEdit.RdpH264Hint"] = "Requests H.264 and AVC444 video codecs over EGFX for smoother video and scrolling on high-latency links. Requires EGFX graphics pipeline and server/decoder support.",
+        ["SessionEdit.RdpH264Chroma420"] = "H.264 chroma 4:2:0 (AVC420)",
+        ["SessionEdit.RdpH264Chroma420Hint"] = "Uses AVC420 instead of AVC444: colour information is halved (~30% less bandwidth) and text renders slightly softer; smoothness is unchanged. Requires H.264.",
         ["SessionEdit.SshHost"] = "SSH Host",
         ["SessionEdit.SshPort"] = "SSH Port",
         ["SessionEdit.SshUsername"] = "SSH Username",
@@ -568,6 +570,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["SessionEdit.RdpEnableClipboardLockHint"] = "通过剪贴板传输大文件时锁定快照，防止中途复制其他内容导致传输中断。",
         ["SessionEdit.RdpH264"] = "启用 H.264 / AVC444 视频加速",
         ["SessionEdit.RdpH264Hint"] = "在 EGFX 图形管道上请求 H.264 与 AVC444 编码，以提升高延迟或视频/滚动场景流畅度。需同时开启 EGFX 图形管道且服务端与本地解码器支持。",
+        ["SessionEdit.RdpH264Chroma420"] = "H.264 色度 4:2:0（AVC420）",
+        ["SessionEdit.RdpH264Chroma420Hint"] = "用 AVC420 替代 AVC444：色彩信息减半（约省 30% 带宽），文字略软，流畅度不变。需同时开启 H.264。",
         ["SessionEdit.SshHost"] = "SSH 主机",
         ["SessionEdit.SshPort"] = "SSH 端口",
         ["SessionEdit.SshUsername"] = "SSH 用户",
@@ -2264,6 +2268,14 @@ public sealed class LocalizationService : INotifyPropertyChanged
         english["Rdp.OpenInWorkspace"] = "Open in multi-tab RDP window";
         english["Rdp.OpenInDetachedWindow"] = "Open in standalone window (multi-monitor)";
         english["Rdp.MultiMonitorPrompt"] = "Monitors to use (switches live)";
+        english["Rdp.Quality"] = "Quality";
+        english["Rdp.QualityTip"] = "Picture quality (colour depth). Switching reconnects the session.";
+        english["Rdp.Quality.Auto"] = "Auto";
+        english["Rdp.Quality.32"] = "32-bit True Color";
+        english["Rdp.Quality.24"] = "24-bit True Color";
+        english["Rdp.Quality.16"] = "16-bit High Color";
+        english["Rdp.Quality.15"] = "15-bit High Color";
+        english["Rdp.Quality.8"] = "8-bit (256 colours)";
         english["Rdp.AddVirtualMonitor"] = "+ Add virtual screen (separate window)";
         english["Rdp.UltrawideSection"] = "Ultrawide / split layout";
         english["Rdp.UltrawideStandard"] = "Standard";
@@ -2556,6 +2568,14 @@ public sealed class LocalizationService : INotifyPropertyChanged
         chinese["Rdp.OpenInWorkspace"] = "在独立多标签窗口打开";
         chinese["Rdp.OpenInDetachedWindow"] = "在独立窗体打开（支持多屏）";
         chinese["Rdp.MultiMonitorPrompt"] = "选择要启用的显示器（实时热切换）";
+        chinese["Rdp.Quality"] = "画质";
+        chinese["Rdp.QualityTip"] = "画面质量（色深）。切换会快速重连会话。";
+        chinese["Rdp.Quality.Auto"] = "自动";
+        chinese["Rdp.Quality.32"] = "32 位真彩色";
+        chinese["Rdp.Quality.24"] = "24 位真彩色";
+        chinese["Rdp.Quality.16"] = "16 位高彩";
+        chinese["Rdp.Quality.15"] = "15 位高彩";
+        chinese["Rdp.Quality.8"] = "8 位（256 色）";
         chinese["Rdp.AddVirtualMonitor"] = "+ 新增虚拟屏（独立窗体）";
         chinese["Rdp.UltrawideSection"] = "带鱼屏 / 虚拟分屏模式";
         chinese["Rdp.UltrawideStandard"] = "标准";

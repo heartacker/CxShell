@@ -17,6 +17,7 @@ namespace CxShell.ViewModels;
 public partial class RdpViewModel : ObservableObject, IDisposable
 {
     private readonly RdpBridgeClient _client = new();
+    private readonly Action<SessionInfo>? _persistSession;
     private bool _started;
     private bool _hadSession;
     private bool _suppressLostOverlay;
@@ -90,6 +91,14 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty] private int _linkQualityLevel;
 
+    /// <summary>
+    /// Picture-quality selection shown by the title-bar and floating-bar menus:
+    /// "Auto" (32 bpp today) or one of "8", "15", "16", "24", "32". Mirrors
+    /// <see cref="SessionInfo.RdpColorQuality"/>; switching persists the choice
+    /// and reconnects so the next handshake negotiates the new colour depth.
+    /// </summary>
+    [ObservableProperty] private string _colorQuality = "32";
+
     private DispatcherTimer? _linkQualityTimer;
     private bool _linkQualityProbeRunning;
 
@@ -130,10 +139,12 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         ? "Fit to window"
         : ScreenScalePercent == 100 ? "Original size" : $"{ScreenScalePercent}%";
 
-    public RdpViewModel(SessionInfo session, string? password)
+    public RdpViewModel(SessionInfo session, string? password, Action<SessionInfo>? persistSession = null)
     {
         Session = session;
         Password = password;
+        _persistSession = persistSession;
+        _colorQuality = NormalizeColorQuality(session.RdpColorQuality);
         ScreenScalePercent = ResolveScreenScalePercent(session);
         IsFitToWindow = ResolveInitialFitToWindow(session, ScreenScalePercent);
         _client.FramebufferUpdated += OnFramebufferUpdated;
@@ -932,6 +943,31 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     {
         StopOutputSuppressDebounce();
         _sessionOutputSuppressed = false;
+    }
+
+    /// <summary>
+    /// Switches the picture quality (RDP colour depth). The depth is negotiated
+    /// at the handshake, so a live session is reconnected with the cached
+    /// security profile; the choice is written back to the session so the next
+    /// connection starts at the same depth.
+    /// </summary>
+    [RelayCommand]
+    public void SetColorQuality(string value)
+    {
+        var normalized = NormalizeColorQuality(value);
+        if (normalized == ColorQuality)
+            return;
+
+        ColorQuality = normalized;
+        Session.RdpColorQuality = normalized;
+        _persistSession?.Invoke(Session);
+        if (IsConnected)
+            Reconnect();
+    }
+
+    internal static string NormalizeColorQuality(string? value)
+    {
+        return value is "Auto" or "8" or "15" or "16" or "24" or "32" ? value : "Auto";
     }
 
     /// <summary>

@@ -27,7 +27,7 @@
             BorderBrush="{atom:SharedTokenResource ColorBorderSecondary}"
             BorderThickness="1"
             BoxShadow="0 6 18 0 #40000000">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
               VerticalAlignment="Stretch">
             <StackPanel Grid.Column="0"
                         Orientation="Horizontal"
@@ -202,8 +202,34 @@
                          Content="保留任务栏"
                          Click="OnTaskbarModeClick"/>
 
+            <!-- Picture quality (RDP colour depth): a menu next to the
+                 multi-monitor actions. The check mark tracks the active tier;
+                 picking one reconnects with the new depth. -->
+            <atom:Menu x:Name="QualityMenu"
+                       Grid.Column="5"
+                       IsVisible="False"
+                       SizeType="Small"
+                       IsMotionEnabled="False"
+                       Background="Transparent"
+                       BorderThickness="0"
+                       VerticalAlignment="Center">
+                <atom:MenuItem x:Name="QualityMenuRoot" atom:ToolTip.Tip="Picture quality">
+                    <atom:MenuItem.Header>
+                        <atom:TextBlock x:Name="QualityMenuHeaderText"
+                                        Text="画质"
+                                        FontSize="12"/>
+                    </atom:MenuItem.Header>
+                    <atom:MenuItem x:Name="QualityAutoItem" Header="Auto" Click="OnQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="Quality32Item" Header="32" Click="OnQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="Quality24Item" Header="24" Click="OnQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="Quality16Item" Header="16" Click="OnQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="Quality15Item" Header="15" Click="OnQualityMenuItemClick"/>
+                    <atom:MenuItem x:Name="Quality8Item" Header="8" Click="OnQualityMenuItemClick"/>
+                </atom:MenuItem>
+            </atom:Menu>
+
             <Border x:Name="ExtraActionsDivider"
-                    Grid.Column="5"
+                    Grid.Column="6"
                     IsVisible="False"
                     Width="1"
                     Height="14"
@@ -212,7 +238,7 @@
                     Background="{atom:SharedTokenResource ColorSplit}"/>
 
             <atom:Button x:Name="MinimizeButton"
-                         Grid.Column="6"
+                         Grid.Column="7"
                          Width="28"
                          Height="26"
                          Padding="0"
@@ -229,7 +255,7 @@
                  one (ShowRestoreButton), because their toggle already covers
                  both directions. -->
             <atom:Button x:Name="RestoreButton"
-                         Grid.Column="7"
+                         Grid.Column="8"
                          Width="28"
                          Height="26"
                          Padding="0"
@@ -243,7 +269,7 @@
                  outward to enter, pointing inward (FullscreenExitOutlined) to
                  exit; SwitcherOutlined is a two-window glyph in this icon set,
                  not a full screen exit marker. -->
-            <Panel Grid.Column="8"
+            <Panel Grid.Column="9"
                    Width="28"
                    Height="26"
                    VerticalAlignment="Center">
@@ -271,7 +297,7 @@
             </Panel>
 
             <atom:Button x:Name="CloseButton"
-                         Grid.Column="9"
+                         Grid.Column="10"
                          Width="28"
                          Height="26"
                          Padding="0"
