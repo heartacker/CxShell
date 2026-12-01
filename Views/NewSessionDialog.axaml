@@ -1,0 +1,264 @@
+<atom:Window xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:atom="https://atomui.net"
+             xmlns:antdicons="https://atomui.net/icons/antdesign"
+             xmlns:vm="using:CxShell.ViewModels"
+             x:Class="CxShell.Views.NewSessionDialog"
+             x:DataType="vm:NewSessionViewModel"
+             Title="{Binding TitleText}"
+             Width="520"
+             SizeToContent="Height"
+             MaxHeight="780"
+             WindowStartupLocation="CenterOwner"
+             CanResize="False"
+             ShowInTaskbar="False"
+             Background="{atom:SharedTokenResource ColorBgLayout}"
+             Loaded="OnWindowLoaded">
+
+    <atom:Window.Styles>
+        <Style Selector="atom|LineEdit">
+            <Setter Property="Background" Value="{atom:SharedTokenResource ColorBgContainer}"/>
+            <Setter Property="Foreground" Value="{atom:SharedTokenResource ColorText}"/>
+            <Setter Property="CaretBrush" Value="{atom:SharedTokenResource ColorText}"/>
+            <Setter Property="BorderBrush" Value="{atom:SharedTokenResource ColorBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="atom|RadioButton">
+            <Setter Property="Foreground" Value="{atom:SharedTokenResource ColorTextSecondary}"/>
+        </Style>
+    </atom:Window.Styles>
+
+    <Grid Margin="20" RowDefinitions="*,Auto">
+        <ScrollViewer Grid.Row="0">
+            <StackPanel Spacing="14" Margin="0,0,0,16">
+                <Border Background="{atom:SharedTokenResource ColorErrorBg}"
+                        BorderBrush="{atom:SharedTokenResource ColorErrorBorder}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,8"
+                        IsVisible="{Binding HasValidationError}">
+                    <TextBlock Text="{Binding ValidationMessage}"
+                               Foreground="{atom:SharedTokenResource ColorError}"
+                               FontSize="13"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                        BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="18">
+                    <Grid RowDefinitions="Auto,14,Auto,12,Auto,12,Auto"
+                          ColumnDefinitions="110,*">
+                        <TextBlock Grid.ColumnSpan="2"
+                                   Text="{Binding TitleText}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{atom:SharedTokenResource ColorText}"/>
+
+                        <TextBlock Grid.Row="2" Text="{Binding ProtocolText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:Select Grid.Row="2" Grid.Column="1"
+                                     x:Name="ProtocolSelect"
+                                     Mode="Single"
+                                     HorizontalAlignment="Stretch"
+                                     OptionsSource="{Binding ProtocolOptions}"
+                                     SelectionChanged="OnProtocolSelectionChanged"/>
+
+                        <TextBlock Grid.Row="4" Text="{Binding NameText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="4" Grid.Column="1"
+                                      x:Name="NameBox"
+                                      Text="{Binding SessionName, Mode=TwoWay}"
+                                      PlaceholderText="{Binding NamePlaceholderText}"/>
+
+                        <TextBlock Grid.Row="6" Text="{Binding GroupText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:Select Grid.Row="6" Grid.Column="1"
+                                     x:Name="GroupSelect"
+                                     Mode="Single"
+                                     HorizontalAlignment="Stretch"
+                                     OptionsSource="{Binding GroupOptions}"
+                                     SelectionChanged="OnGroupSelectionChanged"/>
+                    </Grid>
+                </Border>
+
+                <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                        BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="18"
+                        IsVisible="{Binding ShowHost}">
+                    <Grid RowDefinitions="Auto,14,Auto,12,Auto"
+                          ColumnDefinitions="110,*">
+                        <TextBlock Grid.ColumnSpan="2"
+                                   Text="{Binding HostText}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{atom:SharedTokenResource ColorText}"/>
+
+                        <TextBlock Grid.Row="2" Text="{Binding HostText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="2" Grid.Column="1"
+                                      x:Name="HostBox"
+                                      Text="{Binding Host, Mode=TwoWay}"
+                                      PlaceholderText="{Binding HostPlaceholderText}"/>
+
+                        <TextBlock Grid.Row="4" Text="{Binding PortText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="4" Grid.Column="1"
+                                      Width="160"
+                                      HorizontalAlignment="Left"
+                                      Text="{Binding Port, Mode=TwoWay}"
+                                      PlaceholderText="22"/>
+                    </Grid>
+                </Border>
+
+                <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                        BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="18"
+                        IsVisible="{Binding ShowSerialFields}">
+                    <Grid RowDefinitions="Auto,14,Auto,12,Auto,10,Auto"
+                          ColumnDefinitions="110,*">
+                        <TextBlock Grid.ColumnSpan="2"
+                                   Text="{Binding SerialPortText}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{atom:SharedTokenResource ColorText}"/>
+
+                        <TextBlock Grid.Row="2" Text="{Binding SerialPortText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:Select Grid.Row="2" Grid.Column="1"
+                                     x:Name="SerialPortSelect"
+                                     Mode="Single"
+                                     HorizontalAlignment="Stretch"
+                                     OptionsSource="{Binding SerialPortOptions}"
+                                     SelectionChanged="OnSerialPortSelectionChanged"/>
+
+                        <TextBlock Grid.Row="4" Text="{Binding BaudRateText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:Select Grid.Row="4" Grid.Column="1"
+                                     x:Name="SerialBaudRateSelect"
+                                     Mode="Single"
+                                     Width="160"
+                                     HorizontalAlignment="Left"
+                                     OptionsSource="{Binding SerialBaudRateOptions}"
+                                     SelectionChanged="OnSerialBaudRateSelectionChanged"/>
+
+                        <TextBlock Grid.Row="6"
+                                   Grid.ColumnSpan="2"
+                                   Text="{Binding SerialHintText}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Foreground="{atom:SharedTokenResource ColorTextTertiary}"/>
+                    </Grid>
+                </Border>
+
+                <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                        BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="18">
+                    <Grid RowDefinitions="Auto,14,Auto,12,Auto,12,Auto,12,Auto,10,Auto"
+                          ColumnDefinitions="110,*">
+                        <TextBlock Grid.ColumnSpan="2"
+                                   Text="{Binding AuthMethodText}"
+                                   FontWeight="SemiBold"
+                                   IsVisible="{Binding ShowUsername}"
+                                   Foreground="{atom:SharedTokenResource ColorText}"/>
+
+                        <TextBlock Grid.Row="2" Text="{Binding UsernameText}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowUsername}"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="2" Grid.Column="1"
+                                      x:Name="UsernameBox"
+                                      Text="{Binding Username, Mode=TwoWay}"
+                                      PlaceholderText="root"
+                                      IsVisible="{Binding ShowUsername}"/>
+
+                        <StackPanel Grid.Row="4"
+                                    Grid.ColumnSpan="2"
+                                    Orientation="Horizontal"
+                                    Spacing="20"
+                                    IsVisible="{Binding ShowAuthMethod}">
+                            <atom:RadioButton Content="{Binding PasswordText}"
+                                              IsChecked="{Binding IsPasswordAuth}"
+                                              GroupName="NewSessionAuthMethod"/>
+                            <atom:RadioButton Content="{Binding PrivateKeyText}"
+                                              IsChecked="{Binding IsPrivateKeyAuth}"
+                                              GroupName="NewSessionAuthMethod"/>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="6" Text="{Binding PasswordText}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowPasswordField}"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="6" Grid.Column="1"
+                                      Text="{Binding Password, Mode=TwoWay}"
+                                      PasswordChar="*"
+                                      IsEnableRevealButton="True"
+                                      IsAllowClear="True"
+                                      IsVisible="{Binding ShowPasswordField}"/>
+                        <TextBlock Grid.Row="7"
+                                   Grid.Column="1"
+                                   Text="{Binding PasswordOptionalText}"
+                                   FontSize="12"
+                                   IsVisible="{Binding ShowPasswordField}"
+                                   Foreground="{atom:SharedTokenResource ColorTextTertiary}"/>
+
+                        <TextBlock Grid.Row="8" Text="{Binding PrivateKeyPathText}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowKeyFields}"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="8" Grid.Column="1"
+                                      Text="{Binding PrivateKeyPath, Mode=TwoWay}"
+                                      PlaceholderText="~/.ssh/id_rsa"
+                                      IsVisible="{Binding ShowKeyFields}"/>
+
+                        <TextBlock Grid.Row="10" Text="{Binding PrivateKeyPassphraseText}"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding ShowKeyFields}"
+                                   Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                        <atom:LineEdit Grid.Row="10" Grid.Column="1"
+                                      Text="{Binding PrivateKeyPassphrase, Mode=TwoWay}"
+                                      PasswordChar="*"
+                                      IsEnableRevealButton="True"
+                                      IsAllowClear="True"
+                                      IsVisible="{Binding ShowKeyFields}"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="1"
+              ColumnDefinitions="Auto,*,10,Auto,10,Auto,10,Auto">
+            <atom:Button Grid.Column="0"
+                         ButtonType="Text"
+                         Icon="{antdicons:AntDesignIconProvider Kind=SettingOutlined}"
+                         Content="{Binding AdvancedSettingsText}"
+                         HorizontalContentAlignment="Left"
+                         Click="OnAdvancedClick"/>
+
+            <atom:Button Grid.Column="3"
+                         Content="{Binding CancelText}"
+                         Icon="{antdicons:AntDesignIconProvider Kind=CloseOutlined}"
+                         Click="OnCancelClick"/>
+            <atom:Button Grid.Column="5"
+                         Content="{Binding SaveText}"
+                         Icon="{antdicons:AntDesignIconProvider Kind=CheckOutlined}"
+                         Click="OnSaveClick"/>
+            <atom:Button Grid.Column="7"
+                         ButtonType="Primary"
+                         Content="{Binding SaveAndConnectText}"
+                         Icon="{antdicons:AntDesignIconProvider Kind=LinkOutlined}"
+                         Click="OnSaveAndConnectClick"/>
+        </Grid>
+    </Grid>
+</atom:Window>
