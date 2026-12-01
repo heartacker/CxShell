@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:atom="https://atomui.net"
+             xmlns:antdicons="https://atomui.net/icons/antdesign"
+             xmlns:vm="using:CxShell.ViewModels"
+             x:Class="CxShell.Views.SessionDefaultsPage"
+             x:DataType="vm:SessionDefaultsViewModel">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="16" Margin="0,0,12,0">
+
+            <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                    BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{Binding IntroText}"
+                               TextWrapping="Wrap"
+                               Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+                    <TextBlock Text="{Binding StatusText}"
+                               FontSize="13"
+                               Foreground="{atom:SharedTokenResource ColorPrimary}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <atom:Button ButtonType="Primary"
+                                     Icon="{antdicons:AntDesignIconProvider Kind=EditOutlined}"
+                                     Content="{Binding EditText}"
+                                     Click="OnEditClick"/>
+                        <atom:Button Icon="{antdicons:AntDesignIconProvider Kind=UndoOutlined}"
+                                     Content="{Binding ResetText}"
+                                     IsEnabled="{Binding HasCustomDefaults}"
+                                     Click="OnResetClick"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{atom:SharedTokenResource ColorBgContainer}"
+                    BorderBrush="{atom:SharedTokenResource ColorBorder}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{Binding ApplyTitleText}"
+                               FontWeight="SemiBold"
+                               Foreground="{atom:SharedTokenResource ColorText}"/>
+                    <TextBlock Text="{Binding ApplyDescriptionText}"
+                               TextWrapping="Wrap"
+                               Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+
+                    <atom:CheckBox x:Name="SelectAllCheckBox"
+                                   Content="{Binding ApplySelectAllText}"
+                                   Click="OnSelectAllChanged"/>
+
+                    <ItemsControl ItemsSource="{Binding Categories}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SessionDefaultsCategoryViewModel">
+                                <atom:CheckBox Content="{Binding NameText}"
+                                               IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                               Margin="0,0,18,6"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+
+                    <atom:Button Icon="{antdicons:AntDesignIconProvider Kind=CloudUploadOutlined}"
+                                 Content="{Binding ApplyText}"
+                                 Click="OnApplyClick"/>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="{Binding StatusMessageText}"
+                       IsVisible="{Binding StatusMessageText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       TextWrapping="Wrap"
+                       Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
