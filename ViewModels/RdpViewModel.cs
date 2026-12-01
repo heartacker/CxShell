@@ -113,6 +113,14 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _monitorCodecText = "—";
     [ObservableProperty] private string _monitorResolutionText = "—";
 
+    // Freeze-frame restore: snapshot of the last presented frame, shown
+    // over the viewport from the moment a hidden session window comes back
+    // until the first fresh frame lands, so window-state transitions can
+    // never expose a blank viewport (white/black flash on restore).
+    [ObservableProperty] private bool _isRestoreFreezeVisible;
+    [ObservableProperty] private WriteableBitmap? _restoreFreezeFrame;
+    private byte[]? _restoreFreezeBuffer;
+
     private DispatcherTimer? _linkQualityTimer;
     private bool _linkQualityProbeRunning;
     private DispatcherTimer? _monitorStatsTimer;
@@ -931,8 +939,15 @@ public partial class RdpViewModel : ObservableObject, IDisposable
             StopOutputSuppressDebounce();
             if (_sessionOutputSuppressed)
                 ApplySessionOutputSuppression(false);
+            // Coming back from hidden: cover the viewport with the frozen
+            // frame until a fresh one is presented, so the restore never
+            // flashes the background while layout re-settles.
+            if (IsConnected && _restoreFreezeFrame is not null)
+                IsRestoreFreezeVisible = true;
             return;
         }
+
+        CaptureRestoreFreezeFrame();
 
         if (!IsConnected || !_client.SupportsSuppressOutput)
             return;
@@ -958,6 +973,56 @@ public partial class RdpViewModel : ObservableObject, IDisposable
     private void StopOutputSuppressDebounce()
     {
         _outputSuppressDebounceTimer?.Stop();
+    }
+
+    /// <summary>
+    /// Snapshots the currently presented frame so the restore path can show
+    /// it while the window re-settles. Best effort: any failure simply leaves
+    /// the freeze overlay unused.
+    /// </summary>
+    private void CaptureRestoreFreezeFrame()
+    {
+        if (!IsConnected)
+            return;
+
+        var source = Framebuffer;
+        if (source is null)
+            return;
+
+        var width = source.PixelSize.Width;
+        var height = source.PixelSize.Height;
+        if (width <= 0 || height <= 0)
+            return;
+
+        try
+        {
+            var length = width * height * 4;
+            if (_restoreFreezeBuffer is null || _restoreFreezeBuffer.Length < length)
+                _restoreFreezeBuffer = new byte[length];
+
+            using (var locked = source.Lock())
+            {
+                var copyLength = Math.Min(length, checked(locked.RowBytes * height));
+                Marshal.Copy(locked.Address, _restoreFreezeBuffer, 0, copyLength);
+            }
+
+            if (_restoreFreezeFrame is null ||
+                _restoreFreezeFrame.PixelSize.Width != width ||
+                _restoreFreezeFrame.PixelSize.Height != height)
+            {
+                _restoreFreezeFrame?.Dispose();
+                _restoreFreezeFrame = new WriteableBitmap(
+                    new PixelSize(width, height), new Vector(96, 96),
+                    PixelFormat.Bgra8888, AlphaFormat.Opaque);
+            }
+
+            using (var locked = _restoreFreezeFrame.Lock())
+                Marshal.Copy(_restoreFreezeBuffer, 0, locked.Address, Math.Min(length, checked(locked.RowBytes * height)));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Restore freeze capture failed: {ex.Message}");
+        }
     }
 
     private void ApplySessionOutputSuppression(bool suppress)
@@ -1182,6 +1247,8 @@ public partial class RdpViewModel : ObservableObject, IDisposable
                 RemoteWidth = e.Width;
                 RemoteHeight = e.Height;
                 IsDesktopLoading = false;
+                if (IsRestoreFreezeVisible)
+                    IsRestoreFreezeVisible = false;
             }
             finally
             {
@@ -1271,6 +1338,10 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         StopLinkQualityProbe();
         LinkQualityLevel = 0;
         _monitorStatsTimer?.Stop();
+        // Never keep a stale freeze frame over a disconnected view.
+        IsRestoreFreezeVisible = false;
+        _restoreFreezeFrame?.Dispose();
+        _restoreFreezeFrame = null;
     }
 
     private void StartLinkQualityProbe()
@@ -1348,6 +1419,9 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
         _client.Dispose();
         DisposeRetiredFrames();
+        _restoreFreezeFrame?.Dispose();
+        _restoreFreezeFrame = null;
+        _restoreFreezeBuffer = null;
         _bitmapA?.Dispose();
         _bitmapB?.Dispose();
         _bitmapA = null;

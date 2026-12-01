@@ -3539,6 +3539,32 @@ BOOL cx_desktop_resize(rdpContext* context)
     if (width == 0 || height == 0 || width > 8192 || height > 4320)
         return FALSE;
 
+    // Cache the last frame before the resize. gdi_resize frees the old
+    // primary bitmap and allocates a fresh, uninitialized one, so without
+    // this copy the next published frame flashes blank (white) until the
+    // server's repaint arrives - most visible when a minimized full screen
+    // session is restored, because that re-enters full screen and resizes
+    // the desktop twice. The stash keeps the old picture on screen while
+    // the repaint draws over it.
+    std::vector<uint8_t> frameStash;
+    UINT32 stashWidth = 0;
+    UINT32 stashHeight = 0;
+    {
+        auto* gdi = context->gdi;
+        if (gdi->primary && gdi->primary->bitmap && gdi->primary->bitmap->data &&
+            gdi->width > 0 && gdi->height > 0 &&
+            (static_cast<UINT32>(gdi->width) != width || static_cast<UINT32>(gdi->height) != height))
+        {
+            stashWidth = static_cast<UINT32>(gdi->width);
+            stashHeight = static_cast<UINT32>(gdi->height);
+            const size_t stashStride = static_cast<size_t>(stashWidth) * 4;
+            const auto* source = static_cast<const uint8_t*>(gdi->primary->bitmap->data);
+            frameStash.resize(stashStride * stashHeight);
+            for (UINT32 row = 0; row < stashHeight; row++)
+                memcpy(frameStash.data() + row * stashStride, source + row * stashStride, stashStride);
+        }
+    }
+
     if (!gdi_resize(context->gdi, width, height))
     {
         auto* session = get_session(context);
@@ -3567,6 +3593,22 @@ BOOL cx_desktop_resize(rdpContext* context)
             return FALSE;
         }
         bind_gfx_pipeline(session, context);
+    }
+
+    // Restore the cached frame into the resized buffer (overlap only): the
+    // display keeps showing the last picture until the repaint covers it.
+    if (!frameStash.empty() && context->gdi->primary && context->gdi->primary->bitmap &&
+        context->gdi->primary->bitmap->data)
+    {
+        auto* gdi = context->gdi;
+        const auto* source = frameStash.data();
+        auto* target = static_cast<uint8_t*>(gdi->primary->bitmap->data);
+        const size_t sourceStride = static_cast<size_t>(stashWidth) * 4;
+        const size_t targetStride = static_cast<size_t>(gdi->primary->bitmap->scanline);
+        const size_t copyBytes = std::min(stashWidth, static_cast<UINT32>(gdi->width)) * 4;
+        const UINT32 copyRows = std::min(stashHeight, static_cast<UINT32>(gdi->height));
+        for (UINT32 row = 0; row < copyRows; row++)
+            memcpy(target + row * targetStride, source + row * sourceStride, copyBytes);
     }
 
     if (auto* session = get_session(context))

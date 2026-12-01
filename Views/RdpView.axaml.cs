@@ -38,6 +38,7 @@ public partial class RdpView : UserControl
     private Cursor? _customRemoteCursor;
     private Avalonia.Media.Imaging.WriteableBitmap? _customRemoteCursorBitmap;
     private TopLevel? _subscribedTopLevel;
+    private CancellationTokenSource? _freezeFadeCts;
     private static readonly IBrush PopupButtonNormalBrush = new SolidColorBrush(Color.Parse("#22FFFFFF"));
     private static readonly IBrush PopupButtonActiveBrush = new SolidColorBrush(Color.Parse("#4464D8FF"));
     private readonly System.Collections.Generic.HashSet<int> _selectedMonitorIndices = new();
@@ -189,6 +190,58 @@ public partial class RdpView : UserControl
         }
         if (_boundVm != null && args.PropertyName == nameof(RdpViewModel.RemoteClipboardText))
             _ = ApplyRemoteClipboardTextAsync(_boundVm.RemoteClipboardText);
+        if (_boundVm != null && args.PropertyName == nameof(RdpViewModel.IsRestoreFreezeVisible))
+            OnRestoreFreezeVisibilityChanged(_boundVm.IsRestoreFreezeVisible);
+    }
+
+    /// <summary>
+    /// Shows the frozen frame instantly and fades it out over ~180 ms when a
+    /// fresh frame takes over, so the hand-back never reads as a flicker.
+    /// </summary>
+    private void OnRestoreFreezeVisibilityChanged(bool visible)
+    {
+        _freezeFadeCts?.Cancel();
+        _freezeFadeCts?.Dispose();
+        _freezeFadeCts = null;
+
+        if (visible)
+        {
+            RestoreFreezeImage.Opacity = 1;
+            RestoreFreezeImage.IsVisible = true;
+            return;
+        }
+
+        if (!RestoreFreezeImage.IsVisible)
+            return;
+
+        var cts = new CancellationTokenSource();
+        _freezeFadeCts = cts;
+        _ = FadeRestoreFreezeOutAsync(cts.Token);
+    }
+
+    private async Task FadeRestoreFreezeOutAsync(CancellationToken token)
+    {
+        const int durationMs = 180;
+        const int steps = 6;
+        try
+        {
+            for (var step = 1; step <= steps; step++)
+            {
+                if (token.IsCancellationRequested)
+                    return;
+                RestoreFreezeImage.Opacity = 1d - (double)step / steps;
+                await Task.Delay(durationMs / steps, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+                RestoreFreezeImage.IsVisible = false;
+        }
     }
 
     private void UnbindViewModel()
@@ -197,6 +250,10 @@ public partial class RdpView : UserControl
             return;
 
         _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
+        _freezeFadeCts?.Cancel();
+        _freezeFadeCts?.Dispose();
+        _freezeFadeCts = null;
+        RestoreFreezeImage.IsVisible = false;
         _boundVm.RemoteClipboardImageReceived -= OnRemoteClipboardImageReceived;
         _boundVm.RemoteClipboardFilesReceived -= OnRemoteClipboardFilesReceived;
         _boundVm.FramebufferInvalidated -= OnFramebufferInvalidated;

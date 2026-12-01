@@ -285,18 +285,14 @@ public partial class DetachedTabWindow : AtomUI.Desktop.Controls.Window
 
     private void OnConnectionBarMinimize(object? sender, EventArgs e)
     {
-        // Leaving the taskbar-visible presentation changes WindowState, which
-        // would otherwise be mistaken for the user restoring the window.
-        _suppressPresentationRestore = true;
-
+        // The presentation STAYS applied while minimized. Leaving it here and
+        // re-entering on restore resizes the window twice, which discards the
+        // DWM-cached frame and flashes black/white. The restore path re-applies
+        // idempotently only if the platform lost the state.
         _restoreKeepTaskbarAfterMinimize = _keepTaskbarFullScreen.IsActive;
         _restoreFullScreenAfterMinimize = WindowState == WindowState.FullScreen;
 
-        if (_keepTaskbarFullScreen.IsActive)
-            _keepTaskbarFullScreen.Leave();
-
         WindowState = WindowState.Minimized;
-        _suppressPresentationRestore = false;
     }
 
     private void OnConnectionBarRestore(object? sender, EventArgs e)

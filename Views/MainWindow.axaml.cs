@@ -1641,10 +1641,11 @@ public partial class MainWindow : AtomWindow
     {
         if (DataContext is MainWindowViewModel { IsTerminalFullScreen: true })
         {
-            // Minimizing leaves the presentation state, so remember to re-apply
-            // it when the window comes back from the taskbar.
+            // The presentation STAYS applied while minimized. Tearing it down
+            // here and re-applying on restore resizes the window twice, which
+            // discards the DWM-cached frame and flashes black/white. Restore
+            // re-applies idempotently only if the platform lost the state.
             _restoreFullScreenAfterMinimize = true;
-            _keepTaskbarFullScreen.Abandon();
         }
 
         WindowState = Avalonia.Controls.WindowState.Minimized;

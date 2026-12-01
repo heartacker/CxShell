@@ -9,7 +9,7 @@
              x:DataType="vm:RdpViewModel"
              Focusable="True"
              Cursor="Arrow"
-             Background="{atom:SharedTokenResource ColorBgLayout}">
+             Background="#111111">
     <Grid>
         <Border x:Name="RdpViewport"
                 Background="#111111"
@@ -36,6 +36,14 @@
                                           PointerPressed="OnFramebufferPointerPressed"
                                           PointerReleased="OnFramebufferPointerReleased"
                                           PointerWheelChanged="OnFramebufferPointerWheelChanged"/>
+                <!-- Frozen last frame: covers the viewport from the restore of
+                     a hidden window until the next fresh frame is presented,
+                     so state transitions cannot flash a blank viewport. -->
+                <Image x:Name="RestoreFreezeImage"
+                       Source="{Binding RestoreFreezeFrame}"
+                       IsVisible="False"
+                       Stretch="Uniform"
+                       IsHitTestVisible="False"/>
                 <views:RdpStatsOverlay/>
             </Grid>
         </Border>
