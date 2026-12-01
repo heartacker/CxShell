@@ -28,7 +28,7 @@ public partial class SessionEditViewModel : ObservableObject
     };
 
     private LocalizationService L => LocalizationService.Shared;
-    public string NavTitleText => L.Text("SessionEdit.NavTitle");
+    public string NavTitleText => L.Text(IsSessionScope ? "SessionEdit.NavTitle" : "SessionEdit.NavTitleDefaults");
     public string NavSubtitleText => L.Text("SessionEdit.NavSubtitle");
     public string ConnectionText => L.Text("SessionEdit.Connection");
     public string LoginPromptText => L.Text("SessionEdit.LoginPrompt");
@@ -401,7 +401,13 @@ public partial class SessionEditViewModel : ObservableObject
     public bool IsBellPage => SelectedPage == "Bell";
     public bool IsAdvancedPage => SelectedPage == "Advanced";
     public bool IsTracingPage => SelectedPage == "Tracing";
-    public bool IsSessionScope => true;
+    /// <summary>
+    /// True while editing a concrete session; false while editing the global
+    /// default template, where identity and credentials stay hidden.
+    /// </summary>
+    public bool IsSessionScope { get; private set; }
+    public bool IsDefaultsScope => !IsSessionScope;
+    public string DefaultsScopeHintText => L.Text("SessionEdit.DefaultsScopeHint");
     private SessionProtocol CurrentProtocol => Enum.TryParse<SessionProtocol>(Protocol, true, out var protocol)
         ? protocol
         : SessionProtocol.SSH;
@@ -1126,7 +1132,7 @@ public partial class SessionEditViewModel : ObservableObject
         RefreshLocalizedOptionHeaders();
         DialogTitle = _editingSession == null
             ? L.Text("SessionEdit.TitleNew")
-            : L.Text("SessionEdit.TitleProperties");
+            : L.Text(IsSessionScope ? "SessionEdit.TitleProperties" : "SessionEdit.TitleDefaults");
 
         OnPropertyChanged(nameof(NavTitleText));
         OnPropertyChanged(nameof(NavSubtitleText));
@@ -1331,6 +1337,7 @@ public partial class SessionEditViewModel : ObservableObject
 
     public SessionEditViewModel()
     {
+        IsSessionScope = true;
         DialogTitle = L.Text("SessionEdit.TitleNew");
         LocalizationService.Shared.LanguageChanged += (_, _) => RefreshLocalization();
         RefreshLocalizedOptionHeaders();
@@ -1339,9 +1346,23 @@ public partial class SessionEditViewModel : ObservableObject
     }
 
     public SessionEditViewModel(SessionInfo session)
+        : this(session, isSessionScope: true)
     {
+    }
+
+    /// <summary>
+    /// Edits either a concrete session (<paramref name="isSessionScope"/>) or
+    /// the global default template. In defaults scope the identity section is
+    /// hidden, identity validation is skipped and Save never touches
+    /// identity, credentials or per-session proxies.
+    /// </summary>
+    public SessionEditViewModel(SessionInfo session, bool isSessionScope)
+    {
+        IsSessionScope = isSessionScope;
         _editingSession = session;
-        DialogTitle = L.Text("SessionEdit.TitleProperties");
+        DialogTitle = isSessionScope
+            ? L.Text("SessionEdit.TitleProperties")
+            : L.Text("SessionEdit.TitleDefaults");
         LocalizationService.Shared.LanguageChanged += (_, _) => RefreshLocalization();
         RefreshLocalizedOptionHeaders();
         SessionName = session.Name;
@@ -1683,25 +1704,28 @@ public partial class SessionEditViewModel : ObservableObject
         }
 
         var session = _editingSession ?? new SessionInfo();
-        session.Name = SessionName.Trim();
-        session.Protocol = protocol;
-        session.Host = Host.Trim();
-        session.Port = port;
-        session.Username = Username.Trim();
-        session.Proxy = CreateProxySettings();
-        session.ProxyServers = ProxyServers
-            .Select(CloneProxy)
-            .ToList();
-        foreach (var proxy in session.ProxyServers)
+        if (IsSessionScope)
         {
-            var plainPassword = PasswordEncryptionService.DecryptEncrypted(proxy.Password);
-            proxy.Password = PasswordEncryptionService.Encrypt(plainPassword);
+            session.Name = SessionName.Trim();
+            session.Protocol = protocol;
+            session.Host = Host.Trim();
+            session.Port = port;
+            session.Username = Username.Trim();
+            session.Proxy = CreateProxySettings();
+            session.ProxyServers = ProxyServers
+                .Select(CloneProxy)
+                .ToList();
+            foreach (var proxy in session.ProxyServers)
+            {
+                var plainPassword = PasswordEncryptionService.DecryptEncrypted(proxy.Password);
+                proxy.Password = PasswordEncryptionService.Encrypt(plainPassword);
+            }
+            session.SelectedProxyId = session.Proxy.IsEnabled ? session.Proxy.Id : null;
+            session.AuthMethod = IsPrivateKeyAuth ? AuthMethod.PrivateKey : AuthMethod.Password;
+            session.Password = IsPasswordAuth ? PasswordEncryptionService.Encrypt(Password) : string.Empty;
+            session.PrivateKeyPath = IsPrivateKeyAuth ? PrivateKeyPath : null;
+            session.PrivateKeyPassphrase = IsPrivateKeyAuth ? PasswordEncryptionService.Encrypt(PrivateKeyPassphrase) : string.Empty;
         }
-        session.SelectedProxyId = session.Proxy.IsEnabled ? session.Proxy.Id : null;
-        session.AuthMethod = IsPrivateKeyAuth ? AuthMethod.PrivateKey : AuthMethod.Password;
-        session.Password = IsPasswordAuth ? PasswordEncryptionService.Encrypt(Password) : string.Empty;
-        session.PrivateKeyPath = IsPrivateKeyAuth ? PrivateKeyPath : null;
-        session.PrivateKeyPassphrase = IsPrivateKeyAuth ? PasswordEncryptionService.Encrypt(PrivateKeyPassphrase) : string.Empty;
         session.AutoReconnect = AutoReconnect;
         session.ReconnectIntervalSeconds = Math.Max(1, (int)ReconnectIntervalSeconds);
         session.ReconnectLimitMinutes = Math.Max(0, (int)ReconnectLimitMinutes);
@@ -2508,42 +2532,47 @@ public partial class SessionEditViewModel : ObservableObject
         port = 0;
         ResetValidation();
 
-        if (string.IsNullOrWhiteSpace(SessionName))
+        // The default template has no identity, so those checks only apply
+        // while editing a concrete session.
+        if (IsSessionScope)
         {
-            NameStatus = InputControlStatus.Error;
-            ValidationMessage = L.Text("Validation.SessionNameRequired");
-            return false;
-        }
-
-        if (RequiresHost(protocol) && string.IsNullOrWhiteSpace(Host))
-        {
-            HostStatus = InputControlStatus.Error;
-            ValidationMessage = L.Text("Validation.HostRequired");
-            return false;
-        }
-
-        if (RequiresPort(protocol))
-        {
-            if (string.IsNullOrWhiteSpace(Port))
+            if (string.IsNullOrWhiteSpace(SessionName))
             {
-                PortStatus = InputControlStatus.Error;
-                ValidationMessage = L.Text("Validation.PortRequired");
+                NameStatus = InputControlStatus.Error;
+                ValidationMessage = L.Text("Validation.SessionNameRequired");
                 return false;
             }
 
-            if (!int.TryParse(Port.Trim(), out port) || port < 1 || port > 65535)
+            if (RequiresHost(protocol) && string.IsNullOrWhiteSpace(Host))
             {
-                PortStatus = InputControlStatus.Error;
-                ValidationMessage = L.Text("Validation.PortRange");
+                HostStatus = InputControlStatus.Error;
+                ValidationMessage = L.Text("Validation.HostRequired");
                 return false;
             }
-        }
 
-        if (protocol == SessionProtocol.SERIAL && string.IsNullOrWhiteSpace(SerialPortName))
-        {
-            SerialPortStatus = InputControlStatus.Error;
-            ValidationMessage = L.Text("Validation.SerialPortRequired");
-            return false;
+            if (RequiresPort(protocol))
+            {
+                if (string.IsNullOrWhiteSpace(Port))
+                {
+                    PortStatus = InputControlStatus.Error;
+                    ValidationMessage = L.Text("Validation.PortRequired");
+                    return false;
+                }
+
+                if (!int.TryParse(Port.Trim(), out port) || port < 1 || port > 65535)
+                {
+                    PortStatus = InputControlStatus.Error;
+                    ValidationMessage = L.Text("Validation.PortRange");
+                    return false;
+                }
+            }
+
+            if (protocol == SessionProtocol.SERIAL && string.IsNullOrWhiteSpace(SerialPortName))
+            {
+                SerialPortStatus = InputControlStatus.Error;
+                ValidationMessage = L.Text("Validation.SerialPortRequired");
+                return false;
+            }
         }
 
         if (protocol == SessionProtocol.RDP && RdpUseSshTunnel)

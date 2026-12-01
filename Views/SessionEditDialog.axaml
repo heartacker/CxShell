@@ -164,11 +164,18 @@
                     BorderBrush="{atom:SharedTokenResource ColorSplit}"
                     BorderThickness="0,0,0,1"
                     Padding="12,8">
-                <TextBlock x:Name="PageTitleText"
-                           Text="{Binding ConnectionText}"
-                           FontSize="15"
-                           FontWeight="SemiBold"
-                           Foreground="{atom:SharedTokenResource ColorText}"/>
+                <StackPanel Spacing="2">
+                    <TextBlock x:Name="PageTitleText"
+                               Text="{Binding ConnectionText}"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{atom:SharedTokenResource ColorText}"/>
+                    <TextBlock Text="{Binding DefaultsScopeHintText}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding IsDefaultsScope}"
+                               Foreground="{atom:SharedTokenResource ColorPrimary}"/>
+                </StackPanel>
             </Border>
 
             <Grid Grid.Row="2">
@@ -190,7 +197,8 @@
                                 BorderBrush="{atom:SharedTokenResource ColorBorder}"
                                 BorderThickness="1"
                                 CornerRadius="4"
-                                Padding="18">
+                                Padding="18"
+                                IsVisible="{Binding IsSessionScope}">
                             <Grid RowDefinitions="Auto,14,Auto,12,Auto,12,Auto,12,Auto,12,Auto"
                                   ColumnDefinitions="110,*">
                                 <TextBlock Grid.ColumnSpan="2"
@@ -244,7 +252,8 @@
                                 BorderBrush="{atom:SharedTokenResource ColorBorder}"
                                 BorderThickness="1"
                                 CornerRadius="4"
-                                Padding="18">
+                                Padding="18"
+                                IsVisible="{Binding IsSessionScope}">
                             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                   ColumnDefinitions="110,*">
                                 <TextBlock Grid.ColumnSpan="2"
