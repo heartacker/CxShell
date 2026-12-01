@@ -142,6 +142,7 @@ static int ProbeNativeBridge(bool requireAudio)
     const uint dirtyRectCapability = 0x00000400;
     const uint gfxCapability = 0x00000800;
     const uint suppressOutputCapability = 0x00200000;
+const uint h264ModeCapability = 0x00400000;
 
     try
     {
@@ -162,6 +163,8 @@ static int ProbeNativeBridge(bool requireAudio)
             requiredCapabilities |= gfxCapability;
         if (apiVersion >= 17)
             requiredCapabilities |= suppressOutputCapability;
+        if (apiVersion >= 18)
+            requiredCapabilities |= h264ModeCapability;
 
         Console.WriteLine($"Native bridge API {apiVersion}, capabilities 0x{capabilities:X8}");
         if (apiVersion < minimumApiVersion)
@@ -193,7 +196,8 @@ static int ProbeNativeBridge(bool requireAudio)
                     Native.cxrdp_set_keyboard_options(probeHandle, 1) != 0 ||
                     (apiVersion >= 9 && Native.cxrdp_set_disable_wallpaper(probeHandle, 1) != 0) ||
                     (apiVersion >= 10 && Native.cxrdp_get_frame_dirty_rect(probeHandle, out _, out _, out _, out _) != 1) ||
-                    (apiVersion >= 11 && Native.cxrdp_set_graphics_pipeline(probeHandle, 1) != 0))
+                    (apiVersion >= 11 && Native.cxrdp_set_graphics_pipeline(probeHandle, 1) != 0) ||
+                    (apiVersion >= 18 && Native.cxrdp_set_h264_mode(probeHandle, 2) != 0))
                 {
                     Console.Error.WriteLine($"Native session configuration failed on attempt {attempt}.");
                     return 1;
@@ -262,6 +266,9 @@ internal static partial class Native
 
     [DllImport("CxRdpBridge", CallingConvention = CallingConvention.Cdecl)]
     public static extern int cxrdp_set_graphics_pipeline(IntPtr handle, int enabled);
+
+    [DllImport("CxRdpBridge", CallingConvention = CallingConvention.Cdecl)]
+    public static extern int cxrdp_set_h264_mode(IntPtr handle, int mode);
 
     [DllImport("CxRdpBridge", CallingConvention = CallingConvention.Cdecl)]
     public static extern void cxrdp_disconnect(IntPtr handle);

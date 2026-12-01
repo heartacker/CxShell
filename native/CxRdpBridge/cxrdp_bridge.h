@@ -52,7 +52,7 @@ typedef int (*cxrdp_certificate_callback)(
     const char* previous_fingerprint,
     uint32_t flags);
 
-#define CX_RDP_BRIDGE_API_VERSION 17u
+#define CX_RDP_BRIDGE_API_VERSION 18u
 #define CX_RDP_CAPABILITY_CLIPBOARD 0x00000001u
 #define CX_RDP_CAPABILITY_DRIVE_REDIRECTION 0x00000002u
 #define CX_RDP_CAPABILITY_AUDIO_PLAYBACK 0x00000004u
@@ -99,6 +99,11 @@ typedef int (*cxrdp_certificate_callback)(
    while every host window of the session is hidden, and resume them when any
    window becomes visible again. Resuming makes the server repaint. */
 #define CX_RDP_CAPABILITY_SUPPRESS_OUTPUT 0x00200000u
+
+/* API 18: cxrdp_set_h264_mode selects the H.264 chroma tier:
+   0 = H.264 off, 1 = AVC444 (full chroma, default),
+   2 = AVC420 (4:2:0, ~30% less bandwidth at slightly softer colour). */
+#define CX_RDP_CAPABILITY_H264_MODE 0x00400000u
 
 typedef struct CxRdpMonitorRect
 {
@@ -232,6 +237,10 @@ CX_RDP_API int cxrdp_get_frame_dirty_rect(
    Requires CX_RDP_CAPABILITY_GFX (API 11). */
 CX_RDP_API int cxrdp_set_graphics_pipeline(void* handle, int enabled);
 CX_RDP_API int cxrdp_set_h264_enabled(void* handle, int enabled);
+
+/* Select the H.264 chroma tier: 0 = off, 1 = AVC444 (default), 2 = AVC420.
+   Configure before connecting. Requires CX_RDP_CAPABILITY_H264_MODE (API 18). */
+CX_RDP_API int cxrdp_set_h264_mode(void* handle, int mode);
 
 /* Ask the server to stop (suppress != 0) or resume sending display updates
    for the whole session (TS_SUPPRESS_OUTPUT, the PDU mstsc sends on
