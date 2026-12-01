@@ -154,7 +154,7 @@ public partial class SessionTreeViewModel : ObservableObject
 
     public SessionInfo CreateSession()
     {
-        return new SessionInfo
+        var session = new SessionInfo
         {
             Id = Guid.NewGuid(),
             Name = string.Empty,
@@ -168,6 +168,74 @@ public partial class SessionTreeViewModel : ObservableObject
             VncCompressionLevel = SessionInfo.DefaultVncCompressionLevel,
             VncJpegQualityLevel = SessionInfo.DefaultVncJpegQualityLevel
         };
+
+        // Materialize the user's global defaults so a new session starts from
+        // them; the identity fields above are never touched by the template.
+        SessionDefaultsService.Apply(session, Settings.SessionDefaults);
+        return session;
+    }
+
+    /// <summary>
+    /// Persists a sanitized copy of <paramref name="template"/> as the global
+    /// default session. Identity fields, credentials, proxies and collections
+    /// are stripped by <see cref="SessionDefaultsService.SanitizeForStorage"/>.
+    /// </summary>
+    public void UpdateSessionDefaults(SessionInfo template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        Settings.SessionDefaults = SessionDefaultsService.SanitizeForStorage(template);
+        SaveSettings(Settings);
+    }
+
+    /// <summary>
+    /// Pushes the stored defaults onto every saved session, limited to the
+    /// given categories. Open tabs share the same SessionInfo instances, so
+    /// live sessions pick applicable values up on their next read. Returns the
+    /// number of sessions that were updated.
+    /// </summary>
+    public int ApplyDefaultsToExistingSessions(SessionDefaultsCategory categories)
+    {
+        var defaults = Settings.SessionDefaults;
+        if (defaults == null || categories == SessionDefaultsCategory.None || _data.Sessions.Count == 0)
+            return 0;
+
+        foreach (var session in _data.Sessions)
+            SessionDefaultsService.ApplyCategory(session, defaults, categories);
+
+        _storage.Save(_data);
+        LoadSessions();
+        return _data.Sessions.Count;
+    }
+
+    /// <summary>A group entry for the new-session dialog's group picker.</summary>
+    public sealed record SessionGroupOption(Guid? Id, string DisplayName);
+
+    /// <summary>
+    /// Groups selectable in the new-session dialog, root first, nested groups
+    /// shown by their full path ("Team / Production").
+    /// </summary>
+    public IReadOnlyList<SessionGroupOption> GetGroupOptions()
+    {
+        var options = new List<SessionGroupOption> { new(null, L.Text("SessionNew.NoGroup")) };
+        foreach (var group in _data.Groups.OrderBy(g => g.SortOrder))
+            options.Add(new SessionGroupOption(group.Id, BuildGroupDisplayName(group)));
+        return options;
+    }
+
+    private string BuildGroupDisplayName(SessionGroup group)
+    {
+        var names = new Stack<string>();
+        var current = group;
+        var guard = 0;
+        while (current != null && guard++ < 16)
+        {
+            names.Push(current.Name);
+            current = current.ParentId.HasValue
+                ? _data.Groups.FirstOrDefault(item => item.Id == current.ParentId.Value)
+                : null;
+        }
+
+        return string.Join(" / ", names);
     }
 
     public void SaveSettings(ApplicationSettings settings)
