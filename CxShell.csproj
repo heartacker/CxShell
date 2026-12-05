@@ -24,6 +24,10 @@
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
         <StripSymbols>true</StripSymbols>
+        <!-- ReactiveUI / ReactiveUI.Avalonia are root assemblies below, so their
+             internal trim/AOT analysis findings cannot remove anything we need;
+             only the aggregate "assembly produced warnings" notices are silenced. -->
+        <NoWarn>$(NoWarn);IL2104;IL3053</NoWarn>
     </PropertyGroup>
 
     <ItemGroup Condition="'$(PublishAot)' == 'true'">
