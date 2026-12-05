@@ -30,7 +30,6 @@ public partial class DetachedTabWindow : AtomUI.Desktop.Controls.Window
     private WindowState _windowStateBeforeFullScreen = WindowState.Normal;
     private bool _restoreFullScreenAfterMinimize;
     private bool _restoreKeepTaskbarAfterMinimize;
-    private bool _suppressPresentationRestore;
     private bool _disposed;
 
     public DetachedTabWindow()
@@ -193,12 +192,6 @@ public partial class DetachedTabWindow : AtomUI.Desktop.Controls.Window
         var state = WindowState;
 
         if (state == WindowState.Minimized)
-        {
-            UpdateConnectionBarState();
-            return;
-        }
-
-        if (_suppressPresentationRestore)
         {
             UpdateConnectionBarState();
             return;

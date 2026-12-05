@@ -942,7 +942,7 @@ public partial class RdpViewModel : ObservableObject, IDisposable
             // Coming back from hidden: cover the viewport with the frozen
             // frame until a fresh one is presented, so the restore never
             // flashes the background while layout re-settles.
-            if (IsConnected && _restoreFreezeFrame is not null)
+            if (IsConnected && RestoreFreezeFrame is not null)
                 IsRestoreFreezeVisible = true;
             return;
         }
@@ -1006,17 +1006,17 @@ public partial class RdpViewModel : ObservableObject, IDisposable
                 Marshal.Copy(locked.Address, _restoreFreezeBuffer, 0, copyLength);
             }
 
-            if (_restoreFreezeFrame is null ||
-                _restoreFreezeFrame.PixelSize.Width != width ||
-                _restoreFreezeFrame.PixelSize.Height != height)
+            if (RestoreFreezeFrame is null ||
+                RestoreFreezeFrame.PixelSize.Width != width ||
+                RestoreFreezeFrame.PixelSize.Height != height)
             {
-                _restoreFreezeFrame?.Dispose();
-                _restoreFreezeFrame = new WriteableBitmap(
+                RestoreFreezeFrame?.Dispose();
+                RestoreFreezeFrame = new WriteableBitmap(
                     new PixelSize(width, height), new Vector(96, 96),
                     PixelFormat.Bgra8888, AlphaFormat.Opaque);
             }
 
-            using (var locked = _restoreFreezeFrame.Lock())
+            using (var locked = RestoreFreezeFrame.Lock())
                 Marshal.Copy(_restoreFreezeBuffer, 0, locked.Address, Math.Min(length, checked(locked.RowBytes * height)));
         }
         catch (Exception ex)
@@ -1340,8 +1340,8 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         _monitorStatsTimer?.Stop();
         // Never keep a stale freeze frame over a disconnected view.
         IsRestoreFreezeVisible = false;
-        _restoreFreezeFrame?.Dispose();
-        _restoreFreezeFrame = null;
+        RestoreFreezeFrame?.Dispose();
+        RestoreFreezeFrame = null;
     }
 
     private void StartLinkQualityProbe()
@@ -1419,8 +1419,8 @@ public partial class RdpViewModel : ObservableObject, IDisposable
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
         _client.Dispose();
         DisposeRetiredFrames();
-        _restoreFreezeFrame?.Dispose();
-        _restoreFreezeFrame = null;
+        RestoreFreezeFrame?.Dispose();
+        RestoreFreezeFrame = null;
         _restoreFreezeBuffer = null;
         _bitmapA?.Dispose();
         _bitmapB?.Dispose();
