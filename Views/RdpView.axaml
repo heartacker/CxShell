@@ -112,11 +112,14 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         MaxWidth="420">
+                <!-- The overlay is always dark regardless of the app theme, so the
+                     loading text needs a fixed light foreground instead of ColorText
+                     (which is near-black in light theme and would vanish here). -->
                 <TextBlock Text="{Binding DesktopLoadingText}"
                            FontSize="15"
                            TextAlignment="Center"
                            TextWrapping="Wrap"
-                           Foreground="{atom:SharedTokenResource ColorText}"/>
+                           Foreground="#E6FFFFFF"/>
                 <ProgressBar IsIndeterminate="True"
                              IsVisible="{Binding IsDesktopLoadingProgressVisible}"
                              Height="3"
