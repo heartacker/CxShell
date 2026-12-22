@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:atom="https://atomui.net"
+             x:Class="CxShell.Controls.TaskbarScreenGlyph"
+             x:CompileBindings="False"
+             Width="16"
+             Height="16"
+             IsHitTestVisible="False">
+    <!-- A screen outline with a filled taskbar strip inside its bottom edge:
+         that strip is what separates this mode from immersive full screen. The
+         mark is kept inside the same optical box as the text glyphs next to it
+         (13.5 x 10.5 DIP), because the old 15 x 13 frame started a couple of
+         pixels higher than the neighbouring glyphs and read as shifted up. The
+         strip keeps a visible gap from the frame; docking it flush turns the
+         two into one heavy bottom border. The whole mark then sits half a DIP
+         below the panel centre: text ink always lands slightly under the
+         centre of its line box, so a perfectly centred drawing reads high. -->
+    <Panel>
+        <Border Margin="1.25,3.25,1.25,2.25"
+                BorderThickness="1.15"
+                CornerRadius="2"
+                BorderBrush="{Binding $parent[atom:Button].Foreground}"/>
+        <Rectangle Height="1.9"
+                   Margin="2.4,0,2.4,4.35"
+                   VerticalAlignment="Bottom"
+                   RadiusX="0.6"
+                   RadiusY="0.6"
+                   Fill="{Binding $parent[atom:Button].Foreground}"/>
+    </Panel>
+</UserControl>

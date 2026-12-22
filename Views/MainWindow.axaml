@@ -256,21 +256,8 @@
                          Command="{Binding ToggleTerminalFullScreenKeepTaskbarCommand}"
                          atom:ToolTip.Tip="{Binding FullScreenKeepTaskbarToolTip}"
                          atom:ToolTip.Placement="Bottom">
-                <Panel Width="16"
-                       Height="16"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center">
-                    <Border Margin="0.5,1.5,0.5,1.5"
-                            BorderThickness="1.2"
-                            CornerRadius="2"
-                            BorderBrush="{Binding $parent[atom:Button].Foreground}"/>
-                    <Rectangle Height="2.6"
-                               Margin="3,0,3,3.2"
-                               VerticalAlignment="Bottom"
-                               RadiusX="0.7"
-                               RadiusY="0.7"
-                               Fill="{Binding $parent[atom:Button].Foreground}"/>
-                </Panel>
+                <controls:TaskbarScreenGlyph HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"/>
             </atom:Button>
             <atom:Button ButtonType="Default"
                          Width="32"
