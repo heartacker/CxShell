@@ -18,7 +18,12 @@
              WindowStartupLocation="CenterScreen"
              IsFullScreenCaptionButtonVisible="True"
              FullScreenTitleBarMode="Hidden"
+             atom:ToolTip.Placement="Bottom"
              Background="{atom:SharedTokenResource ColorBgLayout}">
+    <!-- Matches the placement of the title-bar tooltips: AtomUI 6.3.5 redirects
+         tooltips anchored in Window.AddOn panels to the window as their popup
+         PlacementTarget and reads ToolTip.Placement from there, so the window must
+         carry the same value or the tooltip arrow renders on the wrong edge. -->
     <!-- Sits immediately left of the AtomUI caption buttons. The icon is a
          screen outline whose bottom edge is filled like a taskbar, which is the
          difference between this mode and the immersive full screen button: this
