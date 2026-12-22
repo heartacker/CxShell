@@ -144,9 +144,9 @@ public partial class SessionEditDialog : AtomUI.Desktop.Controls.Window
         ShowCategoryPage(button.Tag?.ToString() ?? "Connection");
     }
 
-    private void OnSessionNavMenuItemClick(object? sender, NavMenuItemClickEventArgs e)
+    private void OnSessionNavItemClick(object? sender, NavItemClickEventArgs e)
     {
-        var key = e.NavMenuItem.ItemKey?.ToString();
+        var key = e.Node.ItemKey?.ToString();
         if (!string.IsNullOrWhiteSpace(key))
             ShowCategoryPage(key);
     }

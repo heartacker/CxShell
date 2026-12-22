@@ -27,7 +27,7 @@ dotnet format CxShell.csproj
 
 `restore` downloads NuGet dependencies, `build` compiles the app, `run` launches the desktop client, and `format` applies standard .NET formatting.
 
-AtomUI packages move as one set: every `AtomUI.*` reference stays on the same version (currently 6.3.2), which requires Avalonia 12.2.0. Since 6.3.2 the Alibaba fonts ship in `AtomUI.Fonts.AlibabaSans` (no longer transitive from `AtomUI.Controls`) and are registered with `AppBuilder.WithFontAlibabaSans()` in `Program.cs`, not on the AtomUI builder. `CxShell.Tests` ships a `data/.portable` marker so SQLite-backed view models write inside the test output instead of the machine-wide `%APPDATA%\CxShell` store.
+AtomUI packages move as one set: every control/theme `AtomUI.*` reference stays on the same version (currently 6.3.5), which requires Avalonia 12.2.1. Since 6.3.2 the Alibaba fonts ship in `AtomUI.Fonts.AlibabaSans` (no longer transitive from `AtomUI.Controls`) and are registered with `AppBuilder.WithFontAlibabaSans()` in `Program.cs`, not on the AtomUI builder; the font package stops at 6.3.2 and is intentionally pinned there. Since 6.3.4 `NavMenu` is removed in favor of `SideNav`/`TopNav` (`NavNode`, `ItemClick`, `DefaultExpandedPaths`), and semantic-part styles are written as nested owner selectors (`atom|SideNav` with `^ .semantic-item /template/ .semantic-scope-header`) with `x:SetterTargetType` where the header element type is not directly assignable. `CxShell.Tests` ships a `data/.portable` marker so SQLite-backed view models write inside the test output instead of the machine-wide `%APPDATA%\CxShell` store.
 
 ## Coding Style & Naming Conventions
 

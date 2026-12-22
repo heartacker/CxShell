@@ -60,28 +60,30 @@
         <Style Selector="atom|Button.file-picker-button /template/ Border#ShadowsFrame">
             <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
         </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=0]">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillSecondary}"/>
-            <Setter Property="CornerRadius" Value="6"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=0]:pointerover">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorFill}"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=0][IsInSelectedPath=True]">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=0][IsSelected=True]">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=1]">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillQuaternary}"/>
-            <Setter Property="CornerRadius" Value="6"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=1]:pointerover">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillTertiary}"/>
-        </Style>
-        <Style Selector="atom|InlineNavMenuItemHeader[Level=1][IsSelected=True]">
-            <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
+        <Style Selector="atom|SideNav">
+            <Style Selector="^ .semantic-item /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillSecondary}"/>
+                <Setter Property="CornerRadius" Value="6"/>
+            </Style>
+            <Style Selector="^ .semantic-item:pointerover /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorFill}"/>
+            </Style>
+            <Style Selector="^ .semantic-item:selected-path /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
+            </Style>
+            <Style Selector="^ .semantic-item:selected /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
+            </Style>
+            <Style Selector="^ .semantic-sub-menu-item /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillQuaternary}"/>
+                <Setter Property="CornerRadius" Value="6"/>
+            </Style>
+            <Style Selector="^ .semantic-sub-menu-item:pointerover /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorFillTertiary}"/>
+            </Style>
+            <Style Selector="^ .semantic-sub-menu-item:selected /template/ .semantic-scope-header" x:SetterTargetType="TemplatedControl">
+                <Setter Property="Background" Value="{atom:SharedTokenResource ColorPrimaryBg}"/>
+            </Style>
         </Style>
     </atom:Window.Styles>
 
@@ -102,60 +104,59 @@
                                FontSize="12"
                                Foreground="{atom:SharedTokenResource ColorTextSecondary}"/>
                 </StackPanel>
-                <atom:NavMenu x:Name="SessionNavMenu"
-                              Mode="Inline"
-                              IsAccordionMode="False"
-                              DefaultOpenPaths="{Binding DefaultOpenNavPaths}"
+                <atom:SideNav x:Name="SessionNavMenu"
+                              IsAccordion="False"
+                              DefaultExpandedPaths="{Binding DefaultOpenNavPaths}"
                               DefaultSelectedPath="{Binding DefaultSelectedNavPath}"
-                              NavMenuItemClick="OnSessionNavMenuItemClick">
-                    <atom:NavMenuNode Header="{Binding ConnectionText}"
+                              ItemClick="OnSessionNavItemClick">
+                    <atom:NavNode Header="{Binding ConnectionText}"
                                       ItemKey="Connection"
                                       Icon="{antdicons:AntDesignIconProvider Kind=LinkOutlined}">
-                        <atom:NavMenuNode Header="{Binding LoginPromptText}" ItemKey="LoginPrompt"/>
-                        <atom:NavMenuNode Header="{Binding LoginScriptText}" ItemKey="LoginScript"/>
-                        <atom:NavMenuNode Header="{Binding ProxyText}" ItemKey="Proxy"/>
-                        <atom:NavMenuNode Header="{Binding KeepAliveText}"
+                        <atom:NavNode Header="{Binding LoginPromptText}" ItemKey="LoginPrompt"/>
+                        <atom:NavNode Header="{Binding LoginScriptText}" ItemKey="LoginScript"/>
+                        <atom:NavNode Header="{Binding ProxyText}" ItemKey="Proxy"/>
+                        <atom:NavNode Header="{Binding KeepAliveText}"
                                           ItemKey="KeepAlive"
                                           IsEnabled="{Binding SupportsTerminalKeepAlive}"/>
-                        <atom:NavMenuNode Header="TELNET" ItemKey="Telnet"/>
-                        <atom:NavMenuNode Header="RLOGIN" ItemKey="Rlogin"/>
-                        <atom:NavMenuNode Header="{Binding SerialText}" ItemKey="Serial"/>
-                        <atom:NavMenuNode Header="RDP" ItemKey="Rdp"/>
-                        <atom:NavMenuNode Header="VNC" ItemKey="Vnc"/>
-                    </atom:NavMenuNode>
-                    <atom:NavMenuNode Header="SSH"
+                        <atom:NavNode Header="TELNET" ItemKey="Telnet"/>
+                        <atom:NavNode Header="RLOGIN" ItemKey="Rlogin"/>
+                        <atom:NavNode Header="{Binding SerialText}" ItemKey="Serial"/>
+                        <atom:NavNode Header="RDP" ItemKey="Rdp"/>
+                        <atom:NavNode Header="VNC" ItemKey="Vnc"/>
+                    </atom:NavNode>
+                    <atom:NavNode Header="SSH"
                                       ItemKey="Ssh"
                                       Icon="{antdicons:AntDesignIconProvider Kind=SafetyCertificateOutlined}">
-                        <atom:NavMenuNode Header="{Binding SecurityText}" ItemKey="SshSecurity"/>
-                        <atom:NavMenuNode Header="{Binding TunnelText}" ItemKey="SshTunnel"/>
-                        <atom:NavMenuNode Header="SFTP" ItemKey="SshSftp"/>
-                        <atom:NavMenuNode Header="{Binding MonitorText}" ItemKey="SshOther"/>
-                    </atom:NavMenuNode>
-                    <atom:NavMenuNode Header="{Binding TerminalText}"
+                        <atom:NavNode Header="{Binding SecurityText}" ItemKey="SshSecurity"/>
+                        <atom:NavNode Header="{Binding TunnelText}" ItemKey="SshTunnel"/>
+                        <atom:NavNode Header="SFTP" ItemKey="SshSftp"/>
+                        <atom:NavNode Header="{Binding MonitorText}" ItemKey="SshOther"/>
+                    </atom:NavNode>
+                    <atom:NavNode Header="{Binding TerminalText}"
                                       ItemKey="Terminal"
                                       Icon="{antdicons:AntDesignIconProvider Kind=CodeOutlined}">
-                        <atom:NavMenuNode Header="{Binding KeyboardText}" ItemKey="Keyboard"/>
-                        <atom:NavMenuNode Header="{Binding VtModeText}" ItemKey="VtMode"/>
-                        <atom:NavMenuNode Header="{Binding AdvancedText}" ItemKey="TerminalAdvanced"/>
-                    </atom:NavMenuNode>
-                    <atom:NavMenuNode Header="{Binding AppearanceText}"
+                        <atom:NavNode Header="{Binding KeyboardText}" ItemKey="Keyboard"/>
+                        <atom:NavNode Header="{Binding VtModeText}" ItemKey="VtMode"/>
+                        <atom:NavNode Header="{Binding AdvancedText}" ItemKey="TerminalAdvanced"/>
+                    </atom:NavNode>
+                    <atom:NavNode Header="{Binding AppearanceText}"
                                       ItemKey="Appearance"
                                       Icon="{antdicons:AntDesignIconProvider Kind=BgColorsOutlined}">
-                        <atom:NavMenuNode Header="{Binding WindowText}" ItemKey="AppearanceWindow"/>
-                        <atom:NavMenuNode Header="{Binding HighlightText}" ItemKey="AppearanceHighlight"/>
-                    </atom:NavMenuNode>
-                    <atom:NavMenuNode Header="{Binding TransferText}" ItemKey="Transfer">
-                        <atom:NavMenuNode Header="{Binding XymodemText}" ItemKey="FileTransferXymodem"/>
-                        <atom:NavMenuNode Header="{Binding ZmodemText}" ItemKey="FileTransferZmodem"/>
-                    </atom:NavMenuNode>
-                    <atom:NavMenuNode Header="{Binding AdvancedText}"
+                        <atom:NavNode Header="{Binding WindowText}" ItemKey="AppearanceWindow"/>
+                        <atom:NavNode Header="{Binding HighlightText}" ItemKey="AppearanceHighlight"/>
+                    </atom:NavNode>
+                    <atom:NavNode Header="{Binding TransferText}" ItemKey="Transfer">
+                        <atom:NavNode Header="{Binding XymodemText}" ItemKey="FileTransferXymodem"/>
+                        <atom:NavNode Header="{Binding ZmodemText}" ItemKey="FileTransferZmodem"/>
+                    </atom:NavNode>
+                    <atom:NavNode Header="{Binding AdvancedText}"
                                       ItemKey="Advanced"
                                       Icon="{antdicons:AntDesignIconProvider Kind=SettingOutlined}">
-                        <atom:NavMenuNode Header="{Binding LoggingText}" ItemKey="Logging"/>
-                        <atom:NavMenuNode Header="{Binding BellText}" ItemKey="Bell"/>
-                        <atom:NavMenuNode Header="{Binding TracingText}" ItemKey="Tracing"/>
-                    </atom:NavMenuNode>
-                </atom:NavMenu>
+                        <atom:NavNode Header="{Binding LoggingText}" ItemKey="Logging"/>
+                        <atom:NavNode Header="{Binding BellText}" ItemKey="Bell"/>
+                        <atom:NavNode Header="{Binding TracingText}" ItemKey="Tracing"/>
+                    </atom:NavNode>
+                </atom:SideNav>
             </DockPanel>
         </Border>
 
