@@ -900,14 +900,22 @@ jobs:
           notes="$(cat <<'EOF'
           ## What's Changed
 
-          ### The update dialog keeps its percentage on macOS
+          ### AtomUI 6.3.5 and Avalonia 12.2.1
 
-          - The progress percentage sits in a content-sized row now instead of a star row. A star row contributes nothing when the window is measured, so macOS sized the window one line short and clipped the text under the progress bar; the extra space moved to an empty star row above the buttons and the default window is taller on both platforms.
+          - The control, theme, DataGrid and ColorPicker packages move to AtomUI 6.3.5 together with Avalonia 12.2.1. `AtomUI.Fonts.AlibabaSans` stays at 6.3.2 because that is the last published version of the font package.
+          - The session editor sidebar now uses `SideNav`, the successor of the `NavMenu` removed in 6.3.4. Categories, icons and switching between pages are unchanged.
 
-          ### A detached window is a one-way move again
+          ### Title-bar tooltips point the right way
 
-          - Dragging a split-out window back onto the main tab strip only ever worked on Windows. A native title-bar drag keeps the message pump alive there so the window position and left button can be polled, while macOS runs a synchronous drag tracking loop and Linux hands the move to the window manager, so the same gesture silently did nothing on those platforms. The poller, its cursor P/Invokes and the main-window drop hit testing are gone rather than shipping an affordance that works on one platform out of three.
-          - Detaching a tab is unchanged (right-click "move to new window", or tear the tab out). Closing a detached window still ends that session.
+          - Tooltips attached to buttons in the title bar drew their arrow on the bottom edge (pointing away from the button). AtomUI 6.3.5 redirects those popups to the window as their placement target and reads the placement from it, so the arrow was computed from the window's default `Top` instead of the button's `Bottom`. The main window and detached tab windows now carry `ToolTip.Placement="Bottom"` on their root, and the arrow sits on the edge facing the button again.
+
+          ### RDP loading text is readable in light theme
+
+          - The "loading remote desktop" overlay is always dark, but its caption used the themed text colour, which is near-black in light theme and disappeared against the overlay. It now uses a fixed light foreground.
+
+          ### Keep-taskbar full screen glyph
+
+          - The icon for the full screen mode that keeps the local taskbar reachable is now a shared control used by the main window title bar, detached window title bar and floating full screen bar, redrawn at the same optical size as the neighbouring glyphs, and the floating bar sits 4 DIP higher so the icon lines up with the title bar buttons.
           EOF
           )"
 
